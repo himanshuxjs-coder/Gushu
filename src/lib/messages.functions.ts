@@ -102,6 +102,8 @@ export const listMessages = createServerFn({ method: "POST" })
       beforeId: z.string().uuid().optional(),
       afterCreatedAt: z.string().datetime({ offset: true }).optional(),
       afterId: z.string().uuid().optional(),
+      fromCreatedAt: z.string().datetime({ offset: true }).optional(),
+      toCreatedAt: z.string().datetime({ offset: true }).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     }).parse(input),
   )
@@ -117,6 +119,9 @@ export const listMessages = createServerFn({ method: "POST" })
       .order("created_at", { ascending: !!data.afterCreatedAt })
       .order("id", { ascending: !!data.afterCreatedAt })
       .limit(pageSize + 1);
+
+    if (data.fromCreatedAt) messagesQuery = messagesQuery.gte("created_at", data.fromCreatedAt);
+    if (data.toCreatedAt) messagesQuery = messagesQuery.lt("created_at", data.toCreatedAt);
 
     if (data.beforeCreatedAt) {
       // Use a stable (created_at, id) cursor so messages sharing a timestamp
