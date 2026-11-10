@@ -132,6 +132,9 @@ function ChatPage() {
   const [pullToLoadProgress, setPullToLoadProgress] = useState(0);
   const pullStartYRef = useRef<number | null>(null);
   const pullTriggeredRef = useRef(false);
+  const [pullToRefreshProgress, setPullToRefreshProgress] = useState(0);
+  const pullRefreshStartYRef = useRef<number | null>(null);
+  const pullRefreshTriggeredRef = useRef(false);
   const [refreshingOnEntry, setRefreshingOnEntry] = useState(true);
   const [newMessagesSeparator, setNewMessagesSeparator] = useState<{ firstMessageId: string; count: number; messageIds: string[] } | null>(null);
   // Share one incremental catch-up between chat entry and Realtime subscription recovery.
@@ -680,36 +683,81 @@ function ChatPage() {
     }
   }, [conversationId, listMsgs, meId, queryClient]);
   const handleHistoryTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
-    if (!isMobile || loadingOlderRef.current || !scrollRef.current || scrollRef.current.scrollTop > 2) {
-      pullStartYRef.current = null;
-      setPullToLoadProgress(0);
+    const element = scrollRef.current;
+    if (!isMobile || loadingOlderRef.current || !element) return;
+
+    // Pull down at the very top to reveal older history.
+    if (element.scrollTop <= 2) {
+      pullStartYRef.current = event.touches[0]?.clientY ?? null;
+      pullTriggeredRef.current = false;
+      pullRefreshStartYRef.current = null;
+      setPullToRefreshProgress(0);
       return;
     }
-    pullStartYRef.current = event.touches[0]?.clientY ?? null;
-    pullTriggeredRef.current = false;
+
+    // Pull up at the very bottom to check for messages that have not arrived yet.
+    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+    if (distanceFromBottom <= 3) {
+      pullRefreshStartYRef.current = event.touches[0]?.clientY ?? null;
+      pullRefreshTriggeredRef.current = false;
+      pullStartYRef.current = null;
+      setPullToLoadProgress(0);
+    }
   }, [isMobile]);
 
   const handleHistoryTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
-    if (!isMobile || pullStartYRef.current === null || loadingOlderRef.current || !scrollRef.current) return;
-    if (scrollRef.current.scrollTop > 2) {
-      pullStartYRef.current = null;
-      setPullToLoadProgress(0);
+    const element = scrollRef.current;
+    if (!isMobile || loadingOlderRef.current || !element) return;
+
+    if (pullStartYRef.current !== null) {
+      if (element.scrollTop > 2) {
+        pullStartYRef.current = null;
+        setPullToLoadProgress(0);
+        return;
+      }
+      const currentY = event.touches[0]?.clientY ?? pullStartYRef.current;
+      const distance = Math.max(0, Math.min(110, (currentY - pullStartYRef.current) * 0.65));
+      setPullToLoadProgress(distance);
       return;
     }
-    const currentY = event.touches[0]?.clientY ?? pullStartYRef.current;
-    const distance = Math.max(0, Math.min(110, (currentY - pullStartYRef.current) * 0.65));
-    setPullToLoadProgress(distance);
+
+    if (pullRefreshStartYRef.current !== null) {
+      const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+      if (distanceFromBottom > 3) {
+        pullRefreshStartYRef.current = null;
+        setPullToRefreshProgress(0);
+        return;
+      }
+      const currentY = event.touches[0]?.clientY ?? pullRefreshStartYRef.current;
+      const distance = Math.max(0, Math.min(110, (pullRefreshStartYRef.current - currentY) * 0.65));
+      setPullToRefreshProgress(distance);
+    }
   }, [isMobile]);
 
   const handleHistoryTouchEnd = useCallback(() => {
     const shouldLoad = isMobile && !loadingOlderRef.current && pullToLoadProgress >= 72 && !pullTriggeredRef.current;
+    const shouldRefresh = isMobile && !loadingOlderRef.current && pullToRefreshProgress >= 72 && !pullRefreshTriggeredRef.current;
     pullStartYRef.current = null;
+    pullRefreshStartYRef.current = null;
     setPullToLoadProgress(0);
+    setPullToRefreshProgress(0);
     if (shouldLoad) {
       pullTriggeredRef.current = true;
       void loadEarlierMessages();
+    } else if (shouldRefresh) {
+      pullRefreshTriggeredRef.current = true;
+      // Reuse the cursor-based incremental sync; this fetches only messages newer
+      // than the latest confirmed local message and preserves the current history.
+      syncNewMessagesRef.current?.();
     }
-  }, [isMobile, loadEarlierMessages, pullToLoadProgress]);
+  }, [isMobile, loadEarlierMessages, pullToLoadProgress, pullToRefreshProgress]);
+
+  const handleHistoryTouchCancel = useCallback(() => {
+    pullStartYRef.current = null;
+    pullRefreshStartYRef.current = null;
+    setPullToLoadProgress(0);
+    setPullToRefreshProgress(0);
+  }, []);
 
   const unreadMessages = useMemo(
     () => (msgs.data ?? []).filter((message: any) => message.sender_id !== meId && !hasSeenReceipt(message)),
@@ -1744,7 +1792,7 @@ function ChatPage() {
             onTouchStart={handleHistoryTouchStart}
             onTouchMove={handleHistoryTouchMove}
             onTouchEnd={handleHistoryTouchEnd}
-            onTouchCancel={handleHistoryTouchEnd}
+            onTouchCancel={handleHistoryTouchCancel}
           >
             {isMobile && (pullToLoadProgress > 0 || loadingOlder) && (
               <div className="sticky top-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
@@ -1755,6 +1803,17 @@ function ChatPage() {
                   />
                 </span>
                 <span>{loadingOlder ? "Loading earlier messages…" : pullToLoadProgress >= 72 ? "Release to load" : "Pull to load earlier"}</span>
+              </div>
+            )}
+            {isMobile && (pullToRefreshProgress > 0) && (
+              <div className="sticky bottom-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
+                <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className="block h-full rounded-full bg-primary transition-[width] duration-75"
+                    style={{ width: `${Math.min(100, (pullToRefreshProgress / 72) * 100)}%` }}
+                  />
+                </span>
+                <span>{pullToRefreshProgress >= 72 ? "Release to check messages" : "Pull up to check messages"}</span>
               </div>
             )}
             {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && !isMobile && (
