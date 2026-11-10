@@ -566,59 +566,19 @@ function ChatPage() {
     preserveScrollRef.current = { height: element.scrollHeight, top: element.scrollTop };
 
     try {
-      let justBackfilledHistory = false;
-      // Local caches can contain the newest and oldest messages but miss rows
-      // in between. On the first request, reconcile the last 5 days from the
-      // server in stable chronological batches before revealing another page.
-      if (!historyBackfilledRef.current && navigator.onLine) {
-        const cutoff = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
-        let cursor: string | undefined = cutoff;
-        let cursorId: string | undefined;
-        const backfilled: any[] = [];
-
-        while (cursor) {
-          const page = await listMsgs({
-            data: {
-              conversationId,
-              afterCreatedAt: cursor,
-              ...(cursorId ? { afterId: cursorId } : {}),
-              limit: MESSAGE_PAGE_SIZE,
-            },
-          });
-          backfilled.push(...page.messages);
-          if (page.hasMoreOlder && page.nextAfterCreatedAt && page.nextAfterId) {
-            cursor = page.nextAfterCreatedAt;
-            cursorId = page.nextAfterId;
-          } else {
-            cursor = undefined;
-          }
-        }
-
-        const latestCurrent = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
-        const reconciled = mergeMessages(latestCurrent, backfilled);
-        queryClient.setQueryData(["messages", conversationId], reconciled);
-        await writeCachedMessages(meId, conversationId, reconciled).catch(() => {});
-        const earliest = reconciled[0];
-        queryClient.setQueryData(["messages-pagination", conversationId], {
-          // The next older-page request will confirm whether anything predates
-          // this cursor. This is deliberately optimistic to recover stale caches.
-          hasMoreOlder: Boolean(earliest),
-          beforeCreatedAt: earliest?.created_at ?? null,
-          beforeId: earliest?.id ?? null,
-        });
-        historyBackfilledRef.current = true;
-        justBackfilledHistory = true;
-      }
-
+      // First reveal older messages already held in the local query cache.
+      // This is instant and avoids an unnecessary server request.
       const current = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
       if (visibleMessageLimit < current.length) {
         setVisibleMessageLimit((limit) => limit + OLDER_MESSAGES_PAGE_SIZE);
         return;
       }
 
+      // One click = one bounded server request for at most 70 older messages.
+      // Do not backfill history in a loop; repeated clicks advance the cursor.
       const beforeCreatedAt = pagination.data?.beforeCreatedAt ?? current[0]?.created_at;
       const beforeId = pagination.data?.beforeId ?? current[0]?.id;
-      if (!beforeCreatedAt || (!pagination.data?.hasMoreOlder && !justBackfilledHistory)) {
+      if (!beforeCreatedAt || pagination.data?.hasMoreOlder === false) {
         preserveScrollRef.current = null;
         return;
       }
@@ -632,39 +592,37 @@ function ChatPage() {
         },
       });
 
-      if (page.messages.length === 0) {
-        preserveScrollRef.current = null;
-        queryClient.setQueryData(["messages-pagination", conversationId], {
-          hasMoreOlder: page.hasMoreOlder,
-          beforeCreatedAt: page.nextBeforeCreatedAt,
-          beforeId: page.nextBeforeId,
-        });
-        if (page.hasMoreOlder && page.nextBeforeCreatedAt && page.nextBeforeId) {
-          // A page may contain only expired/filtered rows; advance the cursor and
-          // let the next click continue rather than declaring history complete.
-          return;
-        }
-        return;
+      if (page.messages.length > 0) {
+        queryClient.setQueryData<any[]>(["messages", conversationId], (old) =>
+          mergeMessages(old ?? [], page.messages),
+        );
       }
 
-      queryClient.setQueryData<any[]>(["messages", conversationId], (old) =>
-        mergeMessages(old ?? [], page.messages),
-      );
       queryClient.setQueryData(["messages-pagination", conversationId], {
         hasMoreOlder: page.hasMoreOlder,
         beforeCreatedAt: page.nextBeforeCreatedAt,
         beforeId: page.nextBeforeId,
       });
-      setVisibleMessageLimit((limit) => limit + MESSAGE_PAGE_SIZE);
+
+      if (page.messages.length > 0) {
+        setVisibleMessageLimit((limit) => limit + page.messages.length);
+      } else {
+        // The server cursor still advances when rows are expired/filtered.
+        preserveScrollRef.current = null;
+      }
+
+      // Keep the offline cache in sync without delaying the next render.
+      const merged = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
+      void writeCachedMessages(meId, conversationId, merged).catch(() => {});
     } catch (error) {
       preserveScrollRef.current = null;
-      console.error("[Gushu] Could not reconcile chat history", error);
+      console.error("[Gushu] Could not load an older message page", error);
       toast.error("Could not load messages. Please try again.");
     } finally {
       loadingOlderRef.current = false;
       setLoadingOlder(false);
     }
-  }, [conversationId, historyBackfilledRef, listMsgs, meId, pagination.data, queryClient, visibleMessageLimit]);
+  }, [conversationId, listMsgs, meId, pagination.data, queryClient, visibleMessageLimit]);
 
   useEffect(() => {
     setVisibleMessageLimit(MESSAGE_PAGE_SIZE);
