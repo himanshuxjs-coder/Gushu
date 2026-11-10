@@ -217,7 +217,11 @@ function ChatPage() {
   }, []);
 
   const otherIsViewing = useRemoteViewingPresence(conversationId, meId, conv.data?.other?.id);
-  const isChatVisible = useChatVisibility(conversationId);
+  const isDocumentVisible = useChatVisibility(conversationId);
+  // Track the selected route as well as document visibility. This catches
+  // chat-list -> conversation navigation even if the WebView stays focused.
+  const isConversationRouteActive = location.pathname.includes(`/app/c/${conversationId}`);
+  const isChatVisible = isDocumentVisible && isConversationRouteActive;
 
   const showNewMessagesSeparator = useCallback((messages: any[]) => {
     const incoming = messages
@@ -505,7 +509,7 @@ function ChatPage() {
       cancelled = true;
       if (syncNewMessagesRef.current === runSync) syncNewMessagesRef.current = null;
     };
-  }, [conversationId, hasSeenReceipt, isChatVisible, listMsgs, meId, queryClient, showNewMessagesSeparator]);
+  }, [conversationId, hasSeenReceipt, isChatVisible, location.pathname, listMsgs, meId, queryClient, showNewMessagesSeparator]);
 
   // On bfcache restoration, reconcile through the same incremental cursor
   // path used by Realtime reconnects. Focus/online are already handled by the
@@ -1218,7 +1222,7 @@ function ChatPage() {
 
   useEffect(() => {
     const refreshVisibleChat = async () => {
-      if (!conversationId || document.visibilityState !== "visible" || !document.hasFocus()) {
+      if (!conversationId || !location.pathname.includes(`/app/c/${conversationId}`) || document.visibilityState !== "visible") {
         return;
       }
 
@@ -1282,7 +1286,7 @@ function ChatPage() {
       window.removeEventListener("focus", handleWindowFocus);
       window.removeEventListener("online", handleOnline);
     };
-  }, [conversationId, isChatActuallyViewed, markSeenNow, msgs.data, queryClient]);
+  }, [conversationId, isChatActuallyViewed, location.pathname, markSeenNow, msgs.data, queryClient]);
 
   const waitForRender = useCallback(() => {
     return new Promise<void>((resolve) => {
