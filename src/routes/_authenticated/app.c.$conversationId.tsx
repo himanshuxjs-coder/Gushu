@@ -128,6 +128,9 @@ function ChatPage() {
   const historyBackfilledRef = useRef(false);
   const [visibleMessageLimit, setVisibleMessageLimit] = useState(MESSAGE_PAGE_SIZE);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [pullToLoadProgress, setPullToLoadProgress] = useState(0);
+  const pullStartYRef = useRef<number | null>(null);
+  const pullTriggeredRef = useRef(false);
   const [refreshingOnEntry, setRefreshingOnEntry] = useState(true);
   const [newMessagesSeparator, setNewMessagesSeparator] = useState<{ firstMessageId: string; count: number; messageIds: string[] } | null>(null);
   // Share one incremental catch-up between chat entry and Realtime subscription recovery.
@@ -631,6 +634,38 @@ function ChatPage() {
     historyBackfilledRef.current = false;
     initialScrollDoneRef.current = false;
   }, [conversationId]);
+
+  const handleHistoryTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    if (!isMobile || loadingOlderRef.current || !scrollRef.current || scrollRef.current.scrollTop > 2) {
+      pullStartYRef.current = null;
+      setPullToLoadProgress(0);
+      return;
+    }
+    pullStartYRef.current = event.touches[0]?.clientY ?? null;
+    pullTriggeredRef.current = false;
+  }, [isMobile]);
+
+  const handleHistoryTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    if (!isMobile || pullStartYRef.current === null || loadingOlderRef.current || !scrollRef.current) return;
+    if (scrollRef.current.scrollTop > 2) {
+      pullStartYRef.current = null;
+      setPullToLoadProgress(0);
+      return;
+    }
+    const currentY = event.touches[0]?.clientY ?? pullStartYRef.current;
+    const distance = Math.max(0, Math.min(110, (currentY - pullStartYRef.current) * 0.65));
+    setPullToLoadProgress(distance);
+  }, [isMobile]);
+
+  const handleHistoryTouchEnd = useCallback(() => {
+    const shouldLoad = isMobile && !loadingOlderRef.current && pullToLoadProgress >= 72 && !pullTriggeredRef.current;
+    pullStartYRef.current = null;
+    setPullToLoadProgress(0);
+    if (shouldLoad) {
+      pullTriggeredRef.current = true;
+      void loadEarlierMessages();
+    }
+  }, [isMobile, loadEarlierMessages, pullToLoadProgress]);
 
   const unreadMessages = useMemo(
     () => (msgs.data ?? []).filter((message: any) => message.sender_id !== meId && !hasSeenReceipt(message)),
@@ -1660,9 +1695,24 @@ function ChatPage() {
           <div
             ref={scrollRef}
             data-wallpaper={wallpaper}
-            className={cn("message-stream chat-wallpaper min-h-0 flex-1 overflow-y-auto scroll-pb-32 px-4 py-6 pb-32 space-y-5 sm:px-8 sm:pb-28 no-scrollbar relative", wallpaperClass)}
+            className={cn("message-stream chat-wallpaper min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-pb-32 px-4 py-6 pb-32 space-y-5 sm:px-8 sm:pb-28 no-scrollbar relative", wallpaperClass)}
+            onTouchStart={handleHistoryTouchStart}
+            onTouchMove={handleHistoryTouchMove}
+            onTouchEnd={handleHistoryTouchEnd}
+            onTouchCancel={handleHistoryTouchEnd}
           >
-            {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && (
+            {isMobile && (pullToLoadProgress > 0 || loadingOlder) && (
+              <div className="sticky top-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
+                <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className="block h-full rounded-full bg-primary transition-[width] duration-75"
+                    style={{ width: `${loadingOlder ? 100 : Math.min(100, (pullToLoadProgress / 72) * 100)}%` }}
+                  />
+                </span>
+                <span>{loadingOlder ? "Loading earlier messages…" : pullToLoadProgress >= 72 ? "Release to load" : "Pull to load earlier"}</span>
+              </div>
+            )}
+            {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && !isMobile && (
               <button
                 type="button"
                 onClick={() => void loadEarlierMessages()}
