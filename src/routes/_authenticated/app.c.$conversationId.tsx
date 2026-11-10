@@ -712,7 +712,10 @@ function ChatPage() {
 
     // Pull up at the very bottom to check for messages that have not arrived yet.
     const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
-    if (distanceFromBottom <= 3) {
+    // Mobile WebViews can report a small non-zero gap at the visual bottom
+    // (fractional scroll positions and safe-area rounding). Allow a small
+    // tolerance so the gesture can reliably start when the user is at the end.
+    if (distanceFromBottom <= 28) {
       pullRefreshStartYRef.current = event.touches[0]?.clientY ?? null;
       pullRefreshTriggeredRef.current = false;
       pullStartYRef.current = null;
@@ -737,12 +740,8 @@ function ChatPage() {
     }
 
     if (pullRefreshStartYRef.current !== null) {
-      const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
-      if (distanceFromBottom > 3) {
-        pullRefreshStartYRef.current = null;
-        setPullToRefreshProgress(0);
-        return;
-      }
+      // Once a pull-up starts at the bottom, keep tracking the finger even if
+      // the WebView reports a few pixels of elastic/rounded scroll movement.
       const currentY = event.touches[0]?.clientY ?? pullRefreshStartYRef.current;
       const distance = Math.max(0, Math.min(110, (pullRefreshStartYRef.current - currentY) * 0.65));
       setPullToRefreshProgress(distance);
