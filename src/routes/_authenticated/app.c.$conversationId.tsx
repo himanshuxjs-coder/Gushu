@@ -133,8 +133,10 @@ function ChatPage() {
   const pullStartYRef = useRef<number | null>(null);
   const pullTriggeredRef = useRef(false);
   const [pullToRefreshProgress, setPullToRefreshProgress] = useState(0);
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const pullRefreshStartYRef = useRef<number | null>(null);
   const pullRefreshTriggeredRef = useRef(false);
+  const pullRefreshRequestedRef = useRef(false);
   const [refreshingOnEntry, setRefreshingOnEntry] = useState(true);
   const [newMessagesSeparator, setNewMessagesSeparator] = useState<{ firstMessageId: string; count: number; messageIds: string[] } | null>(null);
   // Share one incremental catch-up between chat entry and Realtime subscription recovery.
@@ -440,9 +442,18 @@ function ChatPage() {
           queryClient.setQueryData<any[]>(["messages", conversationId], (current) =>
             mergeMessages(current ?? cached, incoming),
           );
-          if (incomingFromOther.length > 0) {
-            setVisibleMessageLimit((limit) => Math.max(limit, cached.length + incoming.length));
-            showNewMessagesSeparator(incomingFromOther);
+          // Reveal every newly fetched row, including messages sent from another
+          // device on this account. The separator is only for messages from others.
+          setVisibleMessageLimit((limit) => Math.max(limit, cached.length + incoming.length));
+          if (incomingFromOther.length > 0) showNewMessagesSeparator(incomingFromOther);
+
+          if (pullRefreshRequestedRef.current) {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                const element = scrollRef.current;
+                if (element) element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+              });
+            });
           }
         }
       } catch (error) {
@@ -471,6 +482,10 @@ function ChatPage() {
         }
       } finally {
         messageSyncInFlightRef.current = false;
+        if (pullRefreshRequestedRef.current) {
+          pullRefreshRequestedRef.current = false;
+          setIsPullRefreshing(false);
+        }
         if (!cancelled) setRefreshingOnEntry(false);
         // If Realtime subscribed while a catch-up was running, run one more
         // incremental pass afterwards to close the fetch/subscribe race.
@@ -746,9 +761,16 @@ function ChatPage() {
       void loadEarlierMessages();
     } else if (shouldRefresh) {
       pullRefreshTriggeredRef.current = true;
+      pullRefreshRequestedRef.current = true;
+      setIsPullRefreshing(true);
       // Reuse the cursor-based incremental sync; this fetches only messages newer
       // than the latest confirmed local message and preserves the current history.
-      syncNewMessagesRef.current?.();
+      if (syncNewMessagesRef.current) {
+        syncNewMessagesRef.current();
+      } else {
+        pullRefreshRequestedRef.current = false;
+        setIsPullRefreshing(false);
+      }
     }
   }, [isMobile, loadEarlierMessages, pullToLoadProgress, pullToRefreshProgress]);
 
@@ -1805,15 +1827,15 @@ function ChatPage() {
                 <span>{loadingOlder ? "Loading earlier messages…" : pullToLoadProgress >= 72 ? "Release to load" : "Pull to load earlier"}</span>
               </div>
             )}
-            {isMobile && (pullToRefreshProgress > 0) && (
+            {isMobile && (pullToRefreshProgress > 0 || isPullRefreshing) && (
               <div className="sticky bottom-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
                 <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                   <span
                     className="block h-full rounded-full bg-primary transition-[width] duration-75"
-                    style={{ width: `${Math.min(100, (pullToRefreshProgress / 72) * 100)}%` }}
+                    style={{ width: `${isPullRefreshing ? 100 : Math.min(100, (pullToRefreshProgress / 72) * 100)}%` }}
                   />
                 </span>
-                <span>{pullToRefreshProgress >= 72 ? "Release to check messages" : "Pull up to check messages"}</span>
+                <span>{isPullRefreshing ? "Checking for new messages…" : pullToRefreshProgress >= 72 ? "Release to check messages" : "Pull up to check messages"}</span>
               </div>
             )}
             {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && !isMobile && (
