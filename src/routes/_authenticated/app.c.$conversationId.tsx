@@ -635,6 +635,49 @@ function ChatPage() {
     initialScrollDoneRef.current = false;
   }, [conversationId]);
 
+  const loadMessagesBetweenDates = useCallback(async (startDate: string, endDate: string) => {
+    if (loadingOlderRef.current) {
+      toast.error("Wait for the current message load to finish.");
+      return;
+    }
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      // Convert local calendar dates to UTC boundaries; the end date is inclusive.
+      const fromCreatedAt = new Date(startDate + "T00:00:00").toISOString();
+      const endExclusive = new Date(endDate + "T00:00:00");
+      endExclusive.setDate(endExclusive.getDate() + 1);
+      const toCreatedAt = endExclusive.toISOString();
+      let cursor: { createdAt: string; id: string } | null = null;
+      const loaded: any[] = [];
+      let keepLoading = true;
+      // Fetch bounded pages in chronological order so large ranges do not create one huge response.
+      while (keepLoading) {
+        const page = await listMsgs({ data: { conversationId, fromCreatedAt, toCreatedAt, limit: 100, ...(cursor ? { afterCreatedAt: cursor.createdAt, afterId: cursor.id } : {}) } });
+        loaded.push(...page.messages);
+        if (!page.hasMoreOlder || !page.nextAfterCreatedAt || !page.nextAfterId) keepLoading = false;
+        else cursor = { createdAt: page.nextAfterCreatedAt, id: page.nextAfterId };
+      }
+      if (loaded.length === 0) { toast.info("No messages found in that date range."); return; }
+      const merged = mergeMessages(queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [], loaded);
+      queryClient.setQueryData(["messages", conversationId], merged);
+      setVisibleMessageLimit(merged.length);
+      await writeCachedMessages(meId, conversationId, merged).catch(() => {});
+      requestAnimationFrame(() => {
+        const element = scrollRef.current;
+        const first = loaded[0];
+        const target = first ? element?.querySelector('[data-msg-id="' + first.id + '"]') as HTMLElement | null : null;
+        if (element && target) element.scrollTo({ top: Math.max(0, target.offsetTop - 24), behavior: "auto" });
+      });
+      toast.success("Loaded " + loaded.length + " message" + (loaded.length === 1 ? "." : "s."));
+    } catch (error) {
+      console.error("[Gushu] Could not load messages for selected date range", error);
+      toast.error("Could not load messages for that date range. Please try again.");
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  }, [conversationId, listMsgs, meId, queryClient]);
   const handleHistoryTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
     if (!isMobile || loadingOlderRef.current || !scrollRef.current || scrollRef.current.scrollTop > 2) {
       pullStartYRef.current = null;
@@ -1634,6 +1677,7 @@ function ChatPage() {
         loading={conv.isLoading && !conv.data}
         hasSavedByMe={hasSavedByMe}
         otherIsViewing={otherIsViewing}
+        onLoadMessagesBetweenDates={loadMessagesBetweenDates}
       />
 
       {conv.isError && !conv.data && (
