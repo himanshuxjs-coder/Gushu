@@ -500,7 +500,7 @@ export function ChatHeader({
               onClick={() => { setMenuOpen(false); setDateRangeOpen(true); }}
             />
             <PremiumMenuItem
-              icon={<StickyNote />
+              icon={<StickyNote />}
               label="Private Notes"
               onClick={() => { setMenuOpen(false); setNotesOpen(true); }}
             />
