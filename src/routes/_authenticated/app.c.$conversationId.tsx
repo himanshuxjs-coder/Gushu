@@ -443,12 +443,14 @@ function ChatPage() {
           const incomingFromOther = incoming.filter((message: any) =>
             message.sender_id !== meId && message.message_type !== "system"
           );
-          queryClient.setQueryData<any[]>(["messages", conversationId], (current) =>
-            mergeMessages(current ?? cached, incoming),
-          );
+          const merged = mergeMessages(cached, incoming);
+          queryClient.setQueryData<any[]>(["messages", conversationId], merged);
+          // Persist the reconciled cursor window so a later app restart starts
+          // from the newest confirmed row instead of relying on stale local data.
+          await writeCachedMessages(meId, conversationId, merged).catch(() => {});
           // Reveal every newly fetched row, including messages sent from another
           // device on this account. The separator is only for messages from others.
-          setVisibleMessageLimit((limit) => Math.max(limit, cached.length + incoming.length));
+          setVisibleMessageLimit((limit) => Math.max(limit, merged.length));
           if (incomingFromOther.length > 0) showNewMessagesSeparator(incomingFromOther);
 
           if (pullRefreshRequestedRef.current) {
@@ -475,8 +477,10 @@ function ChatPage() {
             const fallbackIncoming = fallbackPage.messages.filter(
               (message: any) => !current.some((cachedMessage: any) => cachedMessage.id === message.id),
             );
-            queryClient.setQueryData<any[]>(["messages", conversationId], mergeMessages(current, fallbackPage.messages));
-            await writeCachedMessages(meId, conversationId, mergeMessages(current, fallbackPage.messages)).catch(() => {});
+            const merged = mergeMessages(current, fallbackPage.messages);
+            queryClient.setQueryData<any[]>(["messages", conversationId], merged);
+            await writeCachedMessages(meId, conversationId, merged).catch(() => {});
+            setVisibleMessageLimit((limit) => Math.max(limit, merged.length));
             showNewMessagesSeparator(fallbackIncoming.filter(
               (message: any) => message.sender_id !== meId && message.message_type !== "system",
             ));
