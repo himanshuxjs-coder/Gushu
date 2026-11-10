@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 /**
  * Returns true when the user is actively viewing the given chat:
  *   1. A conversation is selected (conversationId is truthy)
- *   2. The browser tab is visible and the window is focused
+ *   2. The browser document is visible
  *
- * This provides reliable presence tracking across desktop and mobile
- * without false-negative drops from focus/blur events.
+ * Visibility is used instead of hasFocus() because mobile WebViews can
+ * report focus inconsistently while the app is visibly active.
  */
 export function useChatVisibility(conversationId: string | undefined): boolean {
   const [isChatActive, setIsChatActive] = useState(() => {
