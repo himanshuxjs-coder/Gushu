@@ -116,7 +116,7 @@ export const listMessages = createServerFn({ method: "POST" })
       .select("*, profiles!deleted_by_id(username, display_name)")
       .eq("conversation_id", data.conversationId)
       .is("deleted_at", null)
-      .order("created_at", { ascending: !!data.afterCreatedAt })
+      .order("created_at", { ascending: !!(data.afterCreatedAt || data.fromCreatedAt) })
       .order("id", { ascending: !!data.afterCreatedAt })
       .limit(pageSize + 1);
 
