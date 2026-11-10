@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Trash2, MoreVertical, EyeOff, Eye, Lock, StickyNote, Settings as SettingsIcon, Loader as Loader2, RefreshCw } from "lucide-react";
+import { ArrowLeft, Trash2, MoreVertical, EyeOff, Eye, Lock, StickyNote, Settings as SettingsIcon, Loader as Loader2, RefreshCw, CalendarDays } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar } from "@/components/avatar";
 import { ProfileView } from "@/components/profile-view";
@@ -68,6 +68,7 @@ interface ChatHeaderProps {
   loading?: boolean;
   hasSavedByMe?: boolean;
   otherIsViewing?: boolean;
+  onLoadMessagesBetweenDates: (startDate: string, endDate: string) => Promise<void>;
 }
 
 export function ChatHeader({
@@ -82,6 +83,7 @@ export function ChatHeader({
   loading,
   hasSavedByMe,
   otherIsViewing = false,
+  onLoadMessagesBetweenDates,
 }: ChatHeaderProps) {
   const leave = useServerFn(leaveConversation);
   const hideFn = useServerFn(toggleConversationHidden);
@@ -97,6 +99,10 @@ export function ChatHeader({
   const [pinOpen, setPinOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatRefreshing, setChatRefreshing] = useState(false);
+  const [dateRangeOpen, setDateRangeOpen] = useState(false);
+  const [dateRangeStart, setDateRangeStart] = useState("");
+  const [dateRangeEnd, setDateRangeEnd] = useState("");
+  const [dateRangeLoading, setDateRangeLoading] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const verifyPin = useServerFn(verifyConversationPin);
@@ -488,7 +494,13 @@ export function ChatHeader({
             triggerRef={menuButtonRef}
           >
             <PremiumMenuItem
-              icon={<StickyNote />}
+              icon={<CalendarDays />}
+              label="Load messages by date"
+              description="Choose a date range to view"
+              onClick={() => { setMenuOpen(false); setDateRangeOpen(true); }}
+            />
+            <PremiumMenuItem
+              icon={<StickyNote />
               label="Private Notes"
               onClick={() => { setMenuOpen(false); setNotesOpen(true); }}
             />
@@ -547,6 +559,25 @@ export function ChatHeader({
           </PremiumDropdownMenu>
         </div>
       </header>
+
+      {dateRangeOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !dateRangeLoading) setDateRangeOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="load-date-title" className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl">
+            <div className="mb-4 flex items-center gap-2"><CalendarDays className="size-5 text-primary" /><h2 id="load-date-title" className="text-base font-semibold">Load messages by date</h2></div>
+            <p className="mb-4 text-sm text-muted-foreground">Select the start and end dates. Messages within this range will be loaded into the chat.</p>
+            <div className="space-y-3">
+              <label className="block text-xs font-medium text-muted-foreground">From date<input type="date" value={dateRangeStart} max={dateRangeEnd || undefined} onChange={(event) => setDateRangeStart(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" /></label>
+              <label className="block text-xs font-medium text-muted-foreground">To date<input type="date" value={dateRangeEnd} min={dateRangeStart || undefined} max={new Date().toISOString().slice(0, 10)} onChange={(event) => setDateRangeEnd(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" /></label>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <Button variant="outline" className="flex-1" disabled={dateRangeLoading} onClick={() => setDateRangeOpen(false)}>Cancel</Button>
+              <Button className="flex-1" disabled={!dateRangeStart || !dateRangeEnd || dateRangeStart > dateRangeEnd || dateRangeLoading} onClick={async () => { setDateRangeLoading(true); try { await onLoadMessagesBetweenDates(dateRangeStart, dateRangeEnd); setDateRangeOpen(false); } finally { setDateRangeLoading(false); } }}>
+                {dateRangeLoading ? <><Loader2 className="mr-2 size-4 animate-spin" />Loading…</> : "Load messages"}
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <ChatSettingsPanel
         open={settingsOpen}
