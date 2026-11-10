@@ -142,44 +142,21 @@ export const listMessages = createServerFn({ method: "POST" })
       messagesQuery = messagesQuery.or(`delete_after.is.null,delete_after.gt.${nowIso}`);
     }
 
-    const savedQuery = data.beforeCreatedAt || data.afterCreatedAt
-      ? Promise.resolve({ data: [] })
-      : supabase
-          .from("message_saves")
-          .select("message_id")
-          .eq("conversation_id", data.conversationId);
-
-    const [savedResult, messageResult] = await Promise.all([savedQuery, messagesQuery]);
+    const messageResult = await messagesQuery;
     if (messageResult.error) throw new Error(messageResult.error.message);
 
     const descRows = messageResult.data ?? [];
     const hasMoreOlder = descRows.length > pageSize;
     const rawPageRows = descRows.slice(0, pageSize);
-    // Incremental queries intentionally fetch by cursor only; discard expired
-    // rows after pagination so the cursor can still advance past them.
-    const pageRows = data.afterCreatedAt || data.beforeCreatedAt
-      ? rawPageRows.filter((row: any) => !row.delete_after || new Date(row.delete_after).getTime() > Date.now())
-      : rawPageRows;
+    // Every request returns only the requested chronological page. Saved status
+    // is added by enrichMessages; saved messages outside this page must not be
+    // injected into the timeline because that breaks cursor-based pagination.
+    const pageRows = rawPageRows.filter(
+      (row: any) => !row.delete_after || new Date(row.delete_after).getTime() > Date.now(),
+    );
     const nextBeforeCreatedAt = rawPageRows.at(-1)?.created_at ?? null;
-    const savedIds = (savedResult.data ?? []).map((saved: any) => saved.message_id as string);
 
-    let savedRows: any[] = [];
-    if (savedIds.length > 0) {
-      const { data: rows } = await supabase
-        .from("messages")
-        .select("*, profiles!deleted_by_id(username, display_name)")
-        .in("id", savedIds)
-        .order("created_at", { ascending: false });
-      savedRows = rows ?? [];
-    }
-
-    const byId = new Map<string, any>();
-    for (const row of pageRows) byId.set(row.id, row);
-    for (const row of savedRows) byId.set(row.id, row);
-    const merged = Array.from(byId.values()).sort((left, right) => {
-      const timeDiff = new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
-      return timeDiff || String(left.id).localeCompare(String(right.id));
-    });
+    const merged = pageRows;
     const enriched = await enrichMessages({
       supabase,
       userId,
