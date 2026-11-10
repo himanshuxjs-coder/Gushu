@@ -20,6 +20,7 @@ import { subscribeWithReconnect } from "@/lib/realtime-utils";
 import { useHiddenStore } from "@/lib/hidden-store";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useRemoteViewingPresence } from "@/hooks/use-remote-viewing-presence";
+import { useChatVisibility } from "@/hooks/use-chat-visibility";
 import { ActivityIndicator } from "@/components/activity-indicator";
 import { verifyConversationPin } from "@/lib/conversation-settings.functions";
 import { getUniversalDecoyConversation } from "@/lib/privacy.functions";
@@ -211,6 +212,7 @@ function ChatPage() {
   }, []);
 
   const otherIsViewing = useRemoteViewingPresence(conversationId, meId, conv.data?.other?.id);
+  const isChatVisible = useChatVisibility(conversationId);
 
   const showNewMessagesSeparator = useCallback((messages: any[]) => {
     const incoming = messages
@@ -368,9 +370,11 @@ function ChatPage() {
   // newer than the local cache. Watching the URL also covers routers that retain
   // the route component while navigating between the list and a conversation.
   useEffect(() => {
-    // This effect lives only on the conversation route. Do not gate it on a
-    // hand-built pathname string: router base paths or trailing slashes could
-    // otherwise silently skip the catch-up when returning from the chat list.
+    // Run an incremental server catch-up every time this chat becomes actively
+    // visible again (including returning from another screen or app focus).
+    // This uses the same bounded cursor query as the initial entry/reconnect path.
+    if (!isChatVisible) return;
+
     let cancelled = false;
     setRefreshingOnEntry(true);
 
@@ -483,7 +487,7 @@ function ChatPage() {
       cancelled = true;
       if (syncNewMessagesRef.current === runSync) syncNewMessagesRef.current = null;
     };
-  }, [conversationId, hasSeenReceipt, listMsgs, location.pathname, meId, queryClient, showNewMessagesSeparator]);
+  }, [conversationId, hasSeenReceipt, isChatVisible, listMsgs, meId, queryClient, showNewMessagesSeparator]);
 
   // On bfcache restoration, reconcile through the same incremental cursor
   // path used by Realtime reconnects. Focus/online are already handled by the
