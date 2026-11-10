@@ -401,13 +401,10 @@ function ChatPage() {
               beforeId: page.nextBeforeId,
             });
             await writeCachedMessages(meId, conversationId, loaded).catch(() => {});
-            const cachedIds = new Set(cached.map((message: any) => message.id));
-            const newlyArrived = page.messages.filter((message: any) =>
-              !cachedIds.has(message.id) &&
-              message.sender_id !== meId &&
-              message.message_type !== "system"
-            );
-            showNewMessagesSeparator(newlyArrived);
+            // With no confirmed local cursor, this is the baseline history page,
+            // not a provable batch of messages received since the user's last visit.
+            // Treating every row as "new" incorrectly drops first-time entries
+            // near the top of the chat instead of landing at the latest message.
           }
           return;
         }
