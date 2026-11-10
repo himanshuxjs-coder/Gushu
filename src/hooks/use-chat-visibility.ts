@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 export function useChatVisibility(conversationId: string | undefined): boolean {
   const [isChatActive, setIsChatActive] = useState(() => {
     if (typeof document === "undefined") return false;
-    return Boolean(conversationId && document.visibilityState === "visible" && document.hasFocus());
+    return Boolean(conversationId && document.visibilityState === "visible");
   });
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export function useChatVisibility(conversationId: string | undefined): boolean {
     }
 
     const update = () => {
-      const visible = document.visibilityState === "visible" && document.hasFocus();
+      const visible = document.visibilityState === "visible";
       setIsChatActive(visible);
     };
 
