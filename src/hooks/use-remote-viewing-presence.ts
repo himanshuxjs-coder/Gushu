@@ -132,8 +132,20 @@ export function useRemoteViewingPresence(
       activeChannel = null;
       channelRef.current = null;
       if (channel) {
-        void channel.untrack().catch(() => {});
-        void supabase.removeChannel(channel).catch(() => {});
+        // Send the presence leave while the channel is still alive. Removing
+        // the channel immediately after firing untrack() can race the leave
+        // packet, leaving the remote client showing stale presence until the
+        // Realtime server expires the disconnected channel.
+        void (async () => {
+          try {
+            await channel.untrack();
+          } catch {
+            // Still remove the channel if untracking fails (for example,
+            // when the device has already lost its network connection).
+          } finally {
+            await supabase.removeChannel(channel).catch(() => {});
+          }
+        })();
       }
     };
 
