@@ -851,7 +851,13 @@ function ChatPage() {
       pullRefreshFailedRef.current = false;
       setPullRefreshStatus(null);
       setIsPullRefreshing(true);
-      syncNewMessagesRef.current?.();
+      if (syncNewMessagesRef.current) {
+        syncNewMessagesRef.current();
+      } else {
+        pullRefreshRequestedRef.current = false;
+        setIsPullRefreshing(false);
+        setPullRefreshStatus("Couldn't check for new messages. Try again.");
+      }
     }
   }, [isMobile, loadEarlierMessages]);
 
@@ -1924,10 +1930,10 @@ function ChatPage() {
                 <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                   <span
                     className="block h-full rounded-full bg-primary transition-[width] duration-75"
-                    style={{ width: `${loadingOlder ? 100 : Math.min(100, (pullToLoadProgress / 72) * 100)}%` }}
+                    style={{ width: `${loadingOlder ? 100 : Math.min(100, (pullToLoadProgress / 54) * 100)}%` }}
                   />
                 </span>
-                <span>{loadingOlder ? "Loading earlier messages…" : pullToLoadProgress >= 72 ? "Release to load" : "Pull to load earlier"}</span>
+                <span>{loadingOlder ? "Loading earlier messages…" : pullToLoadProgress >= 54 ? "Release to load" : "Pull to load earlier"}</span>
               </div>
             )}
             {(loadingOlder || olderLoadStatus) && (
@@ -1944,11 +1950,11 @@ function ChatPage() {
                       "block h-full rounded-full bg-primary transition-[width] duration-200 ease-out",
                       isPullRefreshing && "animate-pulse",
                     )}
-                    style={{ width: `${isPullRefreshing ? 100 : Math.min(100, (pullToRefreshProgress / 72) * 100)}%` }}
+                    style={{ width: `${isPullRefreshing ? 100 : Math.min(100, (pullToRefreshProgress / 54) * 100)}%` }}
                   />
                 </span>
                 <span className="transition-opacity duration-200">
-                  {isPullRefreshing ? "Searching for new messages…" : pullToRefreshProgress >= 72 ? "Release to search" : "Pull up to search for new messages"}
+                  {isPullRefreshing ? "Searching for new messages…" : pullToRefreshProgress >= 54 ? "Release to search" : "Pull up to search for new messages"}
                 </span>
               </div>
             )}
