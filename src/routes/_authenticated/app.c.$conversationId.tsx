@@ -1803,6 +1803,22 @@ function ChatPage() {
     setShowSecretPrompt(false);
   }
 
+  const requestLatestMessagesRefresh = useCallback(() => {
+    if (isPullRefreshing) return;
+    pullRefreshRequestedRef.current = true;
+    pullRefreshFoundMessagesRef.current = false;
+    pullRefreshFailedRef.current = false;
+    setPullRefreshStatus(null);
+    setIsPullRefreshing(true);
+    if (syncNewMessagesRef.current) {
+      syncNewMessagesRef.current();
+    } else {
+      pullRefreshRequestedRef.current = false;
+      setIsPullRefreshing(false);
+      setPullRefreshStatus("Couldn't check for new messages. Try again.");
+    }
+  }, [isPullRefreshing]);
+
   const theme = settings?.theme ?? "obsidian";
   const wallpaper = settings?.wallpaper_url ?? "none";
   const wallpaperClass = WALLPAPER_STYLE[wallpaper] ?? "";
@@ -1825,6 +1841,8 @@ function ChatPage() {
         hasSavedByMe={hasSavedByMe}
         otherIsViewing={otherIsViewing}
         onLoadMessagesBetweenDates={loadMessagesBetweenDates}
+        onRefreshLatestMessages={requestLatestMessagesRefresh}
+        refreshingLatestMessages={isPullRefreshing}
       />
 
       {conv.isError && !conv.data && (
