@@ -131,9 +131,12 @@ function ChatPage() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderLoadStatus, setOlderLoadStatus] = useState<string | null>(null);
   const [pullToLoadProgress, setPullToLoadProgress] = useState(0);
+  const pullToLoadProgressRef = useRef(0);
+  const historyGestureStartYRef = useRef<number | null>(null);
   const pullStartYRef = useRef<number | null>(null);
   const pullTriggeredRef = useRef(false);
   const [pullToRefreshProgress, setPullToRefreshProgress] = useState(0);
+  const pullToRefreshProgressRef = useRef(0);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [pullRefreshStatus, setPullRefreshStatus] = useState<string | null>(null);
   const pullRefreshFoundMessagesRef = useRef(false);
@@ -500,11 +503,16 @@ function ChatPage() {
         }
       } finally {
         messageSyncInFlightRef.current = false;
-        if (pullRefreshRequestedRef.current) {
+        // If another sync was requested while this one was running, complete that
+        // pass before publishing the result to the header.
+        if (messageSyncRequestedRef.current) {
+          messageSyncRequestedRef.current = false;
+          syncNewMessagesRef.current?.();
+        } else if (pullRefreshRequestedRef.current) {
           pullRefreshRequestedRef.current = false;
           setIsPullRefreshing(false);
           const resultText = pullRefreshFailedRef.current
-            ? "Couldn't check for new messages. Pull up to retry."
+            ? "Couldn't check for new messages. Try again."
             : pullRefreshFoundMessagesRef.current
               ? "New messages loaded."
               : "No new messages.";
@@ -512,17 +520,9 @@ function ChatPage() {
           pullRefreshFoundMessagesRef.current = false;
           pullRefreshFailedRef.current = false;
           if (pullRefreshStatusTimerRef.current) clearTimeout(pullRefreshStatusTimerRef.current);
-          pullRefreshStatusTimerRef.current = setTimeout(() => setPullRefreshStatus(null), 3000);
+          pullRefreshStatusTimerRef.current = setTimeout(() => setPullRefreshStatus(null), 4000);
         }
         if (!cancelled) setRefreshingOnEntry(false);
-        // If Realtime subscribed while a catch-up was running, run one more
-        // incremental pass afterwards to close the fetch/subscribe race.
-        if (messageSyncRequestedRef.current) {
-          messageSyncRequestedRef.current = false;
-          // The route may have changed while the previous request was running;
-          // dispatch through the ref so the current conversation gets synced.
-          syncNewMessagesRef.current?.();
-        }
       }
     };
 
@@ -773,60 +773,72 @@ function ChatPage() {
   }, [conversationId, listMsgs, meId, queryClient]);
   const handleHistoryTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
     const element = scrollRef.current;
-    if (!isMobile || loadingOlderRef.current || !element) return;
+    if (!isMobile || loadingOlderRef.current || !element || isPullRefreshing) return;
+    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+    const atTop = element.scrollTop <= 2;
+    const atBottom = distanceFromBottom <= 28;
+    // Defer choosing pull-down vs pull-up until the finger direction is known.
+    // This also handles short chats where the scroll pane is simultaneously at
+    // its top and bottom.
+    if (!atTop && !atBottom) return;
+    historyGestureStartYRef.current = event.touches[0]?.clientY ?? null;
+    pullStartYRef.current = null;
+    pullRefreshStartYRef.current = null;
+    pullToLoadProgressRef.current = 0;
+    pullToRefreshProgressRef.current = 0;
+    setPullToLoadProgress(0);
+    setPullToRefreshProgress(0);
+    pullTriggeredRef.current = false;
+    pullRefreshTriggeredRef.current = false;
+  }, [isMobile, isPullRefreshing]);
 
-    // Pull down at the very top to reveal older history.
-    if (element.scrollTop <= 2) {
-      pullStartYRef.current = event.touches[0]?.clientY ?? null;
-      pullTriggeredRef.current = false;
-      pullRefreshStartYRef.current = null;
+  const handleHistoryTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    const element = scrollRef.current;
+    const startY = historyGestureStartYRef.current;
+    if (!isMobile || loadingOlderRef.current || !element || startY === null) return;
+
+    const currentY = event.touches[0]?.clientY ?? startY;
+    const deltaY = currentY - startY;
+    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+    const atTop = element.scrollTop <= 2;
+    const atBottom = distanceFromBottom <= 32;
+
+    if (deltaY > 0 && atTop && !pullTriggeredRef.current) {
+      const progress = Math.max(0, Math.min(110, deltaY * 0.9));
+      pullToLoadProgressRef.current = progress;
+      setPullToLoadProgress(progress);
+      pullToRefreshProgressRef.current = 0;
       setPullToRefreshProgress(0);
       return;
     }
 
-    // Pull up at the very bottom to check for messages that have not arrived yet.
-    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
-    // Mobile WebViews can report a small non-zero gap at the visual bottom
-    // (fractional scroll positions and safe-area rounding). Allow a small
-    // tolerance so the gesture can reliably start when the user is at the end.
-    if (distanceFromBottom <= 28) {
-      pullRefreshStartYRef.current = event.touches[0]?.clientY ?? null;
-      pullRefreshTriggeredRef.current = false;
-      pullStartYRef.current = null;
+    if (deltaY < 0 && atBottom && !pullRefreshTriggeredRef.current) {
+      const progress = Math.max(0, Math.min(110, -deltaY * 0.9));
+      pullToRefreshProgressRef.current = progress;
+      setPullToRefreshProgress(progress);
+      pullToLoadProgressRef.current = 0;
       setPullToLoadProgress(0);
-    }
-  }, [isMobile]);
-
-  const handleHistoryTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
-    const element = scrollRef.current;
-    if (!isMobile || loadingOlderRef.current || !element) return;
-
-    if (pullStartYRef.current !== null) {
-      if (element.scrollTop > 2) {
-        pullStartYRef.current = null;
-        setPullToLoadProgress(0);
-        return;
-      }
-      const currentY = event.touches[0]?.clientY ?? pullStartYRef.current;
-      const distance = Math.max(0, Math.min(110, (currentY - pullStartYRef.current) * 0.65));
-      setPullToLoadProgress(distance);
       return;
     }
 
-    if (pullRefreshStartYRef.current !== null) {
-      // Once a pull-up starts at the bottom, keep tracking the finger even if
-      // the WebView reports a few pixels of elastic/rounded scroll movement.
-      const currentY = event.touches[0]?.clientY ?? pullRefreshStartYRef.current;
-      const distance = Math.max(0, Math.min(110, (pullRefreshStartYRef.current - currentY) * 0.65));
-      setPullToRefreshProgress(distance);
+    // If native scrolling moves the pane away from an edge, cancel the gesture.
+    if ((deltaY > 0 && !atTop) || (deltaY < 0 && !atBottom)) {
+      historyGestureStartYRef.current = null;
+      pullToLoadProgressRef.current = 0;
+      pullToRefreshProgressRef.current = 0;
+      setPullToLoadProgress(0);
+      setPullToRefreshProgress(0);
     }
   }, [isMobile]);
 
   const handleHistoryTouchEnd = useCallback(() => {
-    const shouldLoad = isMobile && !loadingOlderRef.current && pullToLoadProgress >= 72 && !pullTriggeredRef.current;
-    const shouldRefresh = isMobile && !loadingOlderRef.current && pullToRefreshProgress >= 72 && !pullRefreshTriggeredRef.current;
+    const shouldLoad = isMobile && !loadingOlderRef.current && pullToLoadProgressRef.current >= 54 && !pullTriggeredRef.current;
+    const shouldRefresh = isMobile && !loadingOlderRef.current && pullToRefreshProgressRef.current >= 54 && !pullRefreshTriggeredRef.current;
+    historyGestureStartYRef.current = null;
     pullStartYRef.current = null;
     pullRefreshStartYRef.current = null;
+    pullToLoadProgressRef.current = 0;
+    pullToRefreshProgressRef.current = 0;
     setPullToLoadProgress(0);
     setPullToRefreshProgress(0);
     if (shouldLoad) {
@@ -839,20 +851,16 @@ function ChatPage() {
       pullRefreshFailedRef.current = false;
       setPullRefreshStatus(null);
       setIsPullRefreshing(true);
-      // Reuse the cursor-based incremental sync; this fetches only messages newer
-      // than the latest confirmed local message and preserves the current history.
-      if (syncNewMessagesRef.current) {
-        syncNewMessagesRef.current();
-      } else {
-        pullRefreshRequestedRef.current = false;
-        setIsPullRefreshing(false);
-      }
+      syncNewMessagesRef.current?.();
     }
-  }, [isMobile, loadEarlierMessages, pullToLoadProgress, pullToRefreshProgress]);
+  }, [isMobile, loadEarlierMessages]);
 
   const handleHistoryTouchCancel = useCallback(() => {
+    historyGestureStartYRef.current = null;
     pullStartYRef.current = null;
     pullRefreshStartYRef.current = null;
+    pullToLoadProgressRef.current = 0;
+    pullToRefreshProgressRef.current = 0;
     setPullToLoadProgress(0);
     setPullToRefreshProgress(0);
   }, []);
@@ -1843,6 +1851,7 @@ function ChatPage() {
         onLoadMessagesBetweenDates={loadMessagesBetweenDates}
         onRefreshLatestMessages={requestLatestMessagesRefresh}
         refreshingLatestMessages={isPullRefreshing}
+        latestMessagesRefreshStatus={pullRefreshStatus}
       />
 
       {conv.isError && !conv.data && (
@@ -1941,11 +1950,6 @@ function ChatPage() {
                 <span className="transition-opacity duration-200">
                   {isPullRefreshing ? "Searching for new messages…" : pullToRefreshProgress >= 72 ? "Release to search" : "Pull up to search for new messages"}
                 </span>
-              </div>
-            )}
-            {pullRefreshStatus && !isPullRefreshing && (
-              <div className="sticky bottom-0 z-30 mx-auto mb-2 w-fit animate-in fade-in slide-in-from-bottom-2 duration-300 rounded-full border border-border/70 bg-background/95 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur" role="status" aria-live="polite">
-                {pullRefreshStatus}
               </div>
             )}
             {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && !isMobile && (
