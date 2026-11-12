@@ -113,6 +113,11 @@ function ChatPage() {
   const [isInputFocused, setIsInputFocused] = useState(false);
   const hiddenSinceRef = useRef<number | null>(null);
   const isMobile = useIsMobile();
+  // Capacitor WebViews can report a desktop-sized CSS viewport on some devices.
+  // Keep touch gestures enabled on actual phones even when the width breakpoint misses.
+  const isMobileDevice =
+    isMobile ||
+    (typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
   const isUnlockedGlobally = useHiddenStore((s: any) => s.isUnlocked(conversationId));
   const unlockGlobally = useHiddenStore((s: any) => s.unlock);
   const realtimeRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -771,40 +776,37 @@ function ChatPage() {
       setLoadingOlder(false);
     }
   }, [conversationId, listMsgs, meId, queryClient]);
+  const historyGestureAtTopRef = useRef(false);
+  const historyGestureAtBottomRef = useRef(false);
+
   const handleHistoryTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
     const element = scrollRef.current;
-    if (!isMobile || loadingOlderRef.current || !element || isPullRefreshing) return;
+    if (!isMobileDevice || loadingOlderRef.current || !element || isPullRefreshing) return;
     const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
-    const atTop = element.scrollTop <= 2;
-    const atBottom = distanceFromBottom <= 28;
-    // Defer choosing pull-down vs pull-up until the finger direction is known.
-    // This also handles short chats where the scroll pane is simultaneously at
-    // its top and bottom.
-    if (!atTop && !atBottom) return;
+    historyGestureAtTopRef.current = element.scrollTop <= 4;
+    historyGestureAtBottomRef.current = distanceFromBottom <= 72;
+    if (!historyGestureAtTopRef.current && !historyGestureAtBottomRef.current) return;
+
     historyGestureStartYRef.current = event.touches[0]?.clientY ?? null;
-    pullStartYRef.current = null;
-    pullRefreshStartYRef.current = null;
     pullToLoadProgressRef.current = 0;
     pullToRefreshProgressRef.current = 0;
     setPullToLoadProgress(0);
     setPullToRefreshProgress(0);
     pullTriggeredRef.current = false;
     pullRefreshTriggeredRef.current = false;
-  }, [isMobile, isPullRefreshing]);
+  }, [isMobileDevice, isPullRefreshing]);
 
   const handleHistoryTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
-    const element = scrollRef.current;
     const startY = historyGestureStartYRef.current;
-    if (!isMobile || loadingOlderRef.current || !element || startY === null) return;
+    if (!isMobileDevice || loadingOlderRef.current || startY === null) return;
 
     const currentY = event.touches[0]?.clientY ?? startY;
     const deltaY = currentY - startY;
-    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
-    const atTop = element.scrollTop <= 2;
-    const atBottom = distanceFromBottom <= 32;
 
-    if (deltaY > 0 && atTop && !pullTriggeredRef.current) {
-      const progress = Math.max(0, Math.min(110, deltaY * 0.9));
+    // Use the edge state captured at touch-start. Native WebView scrolling can
+    // change scrollTop during the gesture and must not cancel the pull indicator.
+    if (deltaY > 0 && historyGestureAtTopRef.current && !pullTriggeredRef.current) {
+      const progress = Math.max(0, Math.min(110, deltaY * 1.25));
       pullToLoadProgressRef.current = progress;
       setPullToLoadProgress(progress);
       pullToRefreshProgressRef.current = 0;
@@ -812,31 +814,21 @@ function ChatPage() {
       return;
     }
 
-    if (deltaY < 0 && atBottom && !pullRefreshTriggeredRef.current) {
-      const progress = Math.max(0, Math.min(110, -deltaY * 0.9));
+    if (deltaY < 0 && historyGestureAtBottomRef.current && !pullRefreshTriggeredRef.current) {
+      const progress = Math.max(0, Math.min(110, -deltaY * 1.25));
       pullToRefreshProgressRef.current = progress;
       setPullToRefreshProgress(progress);
       pullToLoadProgressRef.current = 0;
       setPullToLoadProgress(0);
-      return;
     }
-
-    // If native scrolling moves the pane away from an edge, cancel the gesture.
-    if ((deltaY > 0 && !atTop) || (deltaY < 0 && !atBottom)) {
-      historyGestureStartYRef.current = null;
-      pullToLoadProgressRef.current = 0;
-      pullToRefreshProgressRef.current = 0;
-      setPullToLoadProgress(0);
-      setPullToRefreshProgress(0);
-    }
-  }, [isMobile]);
+  }, [isMobileDevice]);
 
   const handleHistoryTouchEnd = useCallback(() => {
-    const shouldLoad = isMobile && !loadingOlderRef.current && pullToLoadProgressRef.current >= 54 && !pullTriggeredRef.current;
-    const shouldRefresh = isMobile && !loadingOlderRef.current && pullToRefreshProgressRef.current >= 54 && !pullRefreshTriggeredRef.current;
+    const shouldLoad = isMobileDevice && !loadingOlderRef.current && pullToLoadProgressRef.current >= 54 && !pullTriggeredRef.current;
+    const shouldRefresh = isMobileDevice && !loadingOlderRef.current && pullToRefreshProgressRef.current >= 54 && !pullRefreshTriggeredRef.current;
     historyGestureStartYRef.current = null;
-    pullStartYRef.current = null;
-    pullRefreshStartYRef.current = null;
+    historyGestureAtTopRef.current = false;
+    historyGestureAtBottomRef.current = false;
     pullToLoadProgressRef.current = 0;
     pullToRefreshProgressRef.current = 0;
     setPullToLoadProgress(0);
@@ -859,7 +851,7 @@ function ChatPage() {
         setPullRefreshStatus("Couldn't check for new messages. Try again.");
       }
     }
-  }, [isMobile, loadEarlierMessages]);
+  }, [isMobileDevice, loadEarlierMessages]);
 
   const handleHistoryTouchCancel = useCallback(() => {
     historyGestureStartYRef.current = null;
@@ -1857,7 +1849,7 @@ function ChatPage() {
         onLoadMessagesBetweenDates={loadMessagesBetweenDates}
         onRefreshLatestMessages={requestLatestMessagesRefresh}
         refreshingLatestMessages={isPullRefreshing}
-        latestMessagesRefreshStatus={isMobile ? null : pullRefreshStatus}
+        latestMessagesRefreshStatus={isMobileDevice ? null : pullRefreshStatus}
       />
 
       {conv.isError && !conv.data && (
@@ -1925,7 +1917,7 @@ function ChatPage() {
             onTouchEnd={handleHistoryTouchEnd}
             onTouchCancel={handleHistoryTouchCancel}
           >
-            {isMobile && (pullToLoadProgress > 0 || loadingOlder) && (
+            {isMobileDevice && (pullToLoadProgress > 0 || loadingOlder) && (
               <div className="sticky top-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
                 <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                   <span
@@ -1942,7 +1934,7 @@ function ChatPage() {
                 <span>{loadingOlder ? (olderLoadStatus ?? "Checking earlier messages…") : olderLoadStatus}</span>
               </div>
             )}
-            {isMobile && (pullToRefreshProgress > 0 || isPullRefreshing) && (
+            {isMobileDevice && (pullToRefreshProgress > 0 || isPullRefreshing) && (
               <div className="sticky bottom-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
                 <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                   <span
@@ -1958,10 +1950,10 @@ function ChatPage() {
                 </span>
               </div>
             )}
-            {isMobile && pullRefreshStatus && !isPullRefreshing && (
+            {isMobileDevice && pullRefreshStatus && !isPullRefreshing && (
               <div
                 key={pullRefreshStatus}
-                className="pointer-events-none absolute bottom-3 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 animate-in fade-in slide-in-from-bottom-3 duration-300"
+                className="pointer-events-none fixed bottom-24 left-1/2 z-[100] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 animate-in fade-in slide-in-from-bottom-3 duration-300"
                 role="status"
                 aria-live="polite"
               >
