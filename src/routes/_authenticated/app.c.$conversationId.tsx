@@ -1857,7 +1857,7 @@ function ChatPage() {
         onLoadMessagesBetweenDates={loadMessagesBetweenDates}
         onRefreshLatestMessages={requestLatestMessagesRefresh}
         refreshingLatestMessages={isPullRefreshing}
-        latestMessagesRefreshStatus={pullRefreshStatus}
+        latestMessagesRefreshStatus={isMobile ? null : pullRefreshStatus}
       />
 
       {conv.isError && !conv.data && (
@@ -1956,6 +1956,18 @@ function ChatPage() {
                 <span className="transition-opacity duration-200">
                   {isPullRefreshing ? "Searching for new messages…" : pullToRefreshProgress >= 54 ? "Release to search" : "Pull up to search for new messages"}
                 </span>
+              </div>
+            )}
+            {isMobile && pullRefreshStatus && !isPullRefreshing && (
+              <div
+                key={pullRefreshStatus}
+                className="pointer-events-none absolute bottom-3 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 animate-in fade-in slide-in-from-bottom-3 duration-300"
+                role="status"
+                aria-live="polite"
+              >
+                <div className="rounded-full border border-border/80 bg-background/95 px-4 py-2.5 text-xs font-medium text-foreground shadow-xl backdrop-blur-xl">
+                  {pullRefreshStatus}
+                </div>
               </div>
             )}
             {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && !isMobile && (
