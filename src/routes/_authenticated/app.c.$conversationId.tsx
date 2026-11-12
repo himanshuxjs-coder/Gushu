@@ -129,6 +129,7 @@ function ChatPage() {
   const historyBackfilledRef = useRef(false);
   const [visibleMessageLimit, setVisibleMessageLimit] = useState(MESSAGE_PAGE_SIZE);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderLoadStatus, setOlderLoadStatus] = useState<string | null>(null);
   const [pullToLoadProgress, setPullToLoadProgress] = useState(0);
   const pullStartYRef = useRef<number | null>(null);
   const pullTriggeredRef = useRef(false);
@@ -593,39 +594,41 @@ function ChatPage() {
 
     loadingOlderRef.current = true;
     setLoadingOlder(true);
+    setOlderLoadStatus("Checking for earlier messages…");
     preserveScrollRef.current = { height: element.scrollHeight, top: element.scrollTop };
 
     try {
-      // First reveal older messages already held in the local query cache.
-      // This is instant and avoids an unnecessary server request.
       const current = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
-      if (visibleMessageLimit < current.length) {
-        setVisibleMessageLimit((limit) => limit + OLDER_MESSAGES_PAGE_SIZE);
-        return;
-      }
-
-      // One click = one bounded server request for at most 70 older messages.
-      // Do not backfill history in a loop; repeated clicks advance the cursor.
       const beforeCreatedAt = pagination.data?.beforeCreatedAt ?? current[0]?.created_at;
       const beforeId = pagination.data?.beforeId ?? current[0]?.id;
+
       if (!beforeCreatedAt || pagination.data?.hasMoreOlder === false) {
-        preserveScrollRef.current = null;
+        if (visibleMessageLimit < current.length) {
+          setVisibleMessageLimit((limit) => Math.min(current.length, limit + OLDER_MESSAGES_PAGE_SIZE));
+          setOlderLoadStatus(null);
+        } else {
+          preserveScrollRef.current = null;
+          setOlderLoadStatus("No earlier messages found.");
+          window.setTimeout(() => setOlderLoadStatus((status) => status === "No earlier messages found." ? null : status), 3500);
+        }
         return;
       }
 
-      const page = await listMsgs({
-        data: {
-          conversationId,
-          beforeCreatedAt,
-          ...(beforeId ? { beforeId } : {}),
-          limit: OLDER_MESSAGES_PAGE_SIZE,
-        },
-      });
-
-      if (page.messages.length > 0) {
-        queryClient.setQueryData<any[]>(["messages", conversationId], (old) =>
-          mergeMessages(old ?? [], page.messages),
-        );
+      // Retry network/server failures with capped backoff. Keep the loading status
+      // visible instead of showing a dismissible error toast.
+      let page: any;
+      let delay = 1000;
+      while (true) {
+        try {
+          if (!navigator.onLine) throw new Error("Network unavailable");
+          page = await listMsgs({ data: { conversationId, beforeCreatedAt, ...(beforeId ? { beforeId } : {}), limit: OLDER_MESSAGES_PAGE_SIZE } });
+          break;
+        } catch (error) {
+          console.warn("[Gushu] Earlier-message load failed; retrying", error);
+          setOlderLoadStatus("Network issue. Retrying automatically…");
+          await new Promise((resolve) => window.setTimeout(resolve, delay));
+          delay = Math.min(Math.round(delay * 1.7), 10000);
+        }
       }
 
       queryClient.setQueryData(["messages-pagination", conversationId], {
@@ -635,19 +638,63 @@ function ChatPage() {
       });
 
       if (page.messages.length > 0) {
-        setVisibleMessageLimit((limit) => limit + page.messages.length);
+        queryClient.setQueryData<any[]>(["messages", conversationId], (old) => mergeMessages(old ?? [], page.messages));
+        const merged = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
+        setVisibleMessageLimit((limit) => Math.min(merged.length, limit + page.messages.length));
+        setOlderLoadStatus(null);
+      } else if (page.hasMoreOlder && page.nextBeforeCreatedAt) {
+        // Skip pages containing only expired/filtered rows until visible history is found.
+        let cursorCreatedAt = page.nextBeforeCreatedAt as string;
+        let cursorId = page.nextBeforeId as string | null;
+        let found: any[] = [];
+        let hasMore = page.hasMoreOlder;
+        let nextCreatedAt = cursorCreatedAt;
+        let nextId = cursorId;
+        while (hasMore && found.length === 0) {
+          let nextPage: any;
+          let retryDelay = 1000;
+          while (true) {
+            try {
+              if (!navigator.onLine) throw new Error("Network unavailable");
+              nextPage = await listMsgs({ data: { conversationId, beforeCreatedAt: cursorCreatedAt, ...(cursorId ? { beforeId: cursorId } : {}), limit: OLDER_MESSAGES_PAGE_SIZE } });
+              break;
+            } catch (error) {
+              console.warn("[Gushu] Earlier-message cursor advance failed; retrying", error);
+              setOlderLoadStatus("Network issue. Retrying automatically…");
+              await new Promise((resolve) => window.setTimeout(resolve, retryDelay));
+              retryDelay = Math.min(Math.round(retryDelay * 1.7), 10000);
+            }
+          }
+          found = nextPage.messages ?? [];
+          hasMore = nextPage.hasMoreOlder;
+          nextCreatedAt = nextPage.nextBeforeCreatedAt;
+          nextId = nextPage.nextBeforeId;
+          cursorCreatedAt = nextCreatedAt;
+          cursorId = nextId;
+        }
+        queryClient.setQueryData(["messages-pagination", conversationId], { hasMoreOlder: hasMore, beforeCreatedAt: nextCreatedAt, beforeId: nextId });
+        if (found.length > 0) {
+          queryClient.setQueryData<any[]>(["messages", conversationId], (old) => mergeMessages(old ?? [], found));
+          const merged = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
+          setVisibleMessageLimit((limit) => Math.min(merged.length, limit + found.length));
+          setOlderLoadStatus(null);
+        } else {
+          preserveScrollRef.current = null;
+          setOlderLoadStatus("No earlier messages found.");
+          window.setTimeout(() => setOlderLoadStatus((status) => status === "No earlier messages found." ? null : status), 3500);
+        }
       } else {
-        // The server cursor still advances when rows are expired/filtered.
         preserveScrollRef.current = null;
+        setOlderLoadStatus("No earlier messages found.");
+        window.setTimeout(() => setOlderLoadStatus((status) => status === "No earlier messages found." ? null : status), 3500);
       }
 
-      // Keep the offline cache in sync without delaying the next render.
       const merged = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
       void writeCachedMessages(meId, conversationId, merged).catch(() => {});
     } catch (error) {
       preserveScrollRef.current = null;
       console.error("[Gushu] Could not load an older message page", error);
-      toast.error("Could not load messages. Please try again.");
+      setOlderLoadStatus("Unable to load earlier messages. Try again.");
     } finally {
       loadingOlderRef.current = false;
       setLoadingOlder(false);
@@ -1832,6 +1879,12 @@ function ChatPage() {
                   />
                 </span>
                 <span>{loadingOlder ? "Loading earlier messages…" : pullToLoadProgress >= 72 ? "Release to load" : "Pull to load earlier"}</span>
+              </div>
+            )}
+            {(loadingOlder || olderLoadStatus) && (
+              <div className="sticky top-0 z-30 mx-auto mb-2 flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/95 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur" role="status" aria-live="polite">
+                {loadingOlder && <Loader2 className="size-3.5 animate-spin" />}
+                <span>{loadingOlder ? (olderLoadStatus ?? "Checking earlier messages…") : olderLoadStatus}</span>
               </div>
             )}
             {isMobile && (pullToRefreshProgress > 0 || isPullRefreshing) && (
