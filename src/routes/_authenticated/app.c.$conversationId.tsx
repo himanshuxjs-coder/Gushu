@@ -855,8 +855,8 @@ function ChatPage() {
 
   const handleHistoryTouchCancel = useCallback(() => {
     historyGestureStartYRef.current = null;
-    pullStartYRef.current = null;
-    pullRefreshStartYRef.current = null;
+    historyGestureAtTopRef.current = false;
+    historyGestureAtBottomRef.current = false;
     pullToLoadProgressRef.current = 0;
     pullToRefreshProgressRef.current = 0;
     setPullToLoadProgress(0);
@@ -1912,10 +1912,10 @@ function ChatPage() {
             ref={scrollRef}
             data-wallpaper={wallpaper}
             className={cn("message-stream chat-wallpaper min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-pb-32 px-4 py-6 pb-32 space-y-5 sm:px-8 sm:pb-28 no-scrollbar relative", wallpaperClass)}
-            onTouchStart={handleHistoryTouchStart}
-            onTouchMove={handleHistoryTouchMove}
-            onTouchEnd={handleHistoryTouchEnd}
-            onTouchCancel={handleHistoryTouchCancel}
+            onTouchStartCapture={handleHistoryTouchStart}
+            onTouchMoveCapture={handleHistoryTouchMove}
+            onTouchEndCapture={handleHistoryTouchEnd}
+            onTouchCancelCapture={handleHistoryTouchCancel}
           >
             {isMobileDevice && (pullToLoadProgress > 0 || loadingOlder) && (
               <div className="sticky top-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
@@ -1935,7 +1935,7 @@ function ChatPage() {
               </div>
             )}
             {isMobileDevice && (pullToRefreshProgress > 0 || isPullRefreshing) && (
-              <div className="sticky bottom-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
+              <div className="pointer-events-none fixed bottom-24 left-1/2 z-[90] flex w-fit -translate-x-1/2 items-center gap-2 rounded-full border border-border/70 bg-background/95 px-3 py-2 text-[11px] text-muted-foreground shadow-xl backdrop-blur">
                 <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                   <span
                     className={cn(
