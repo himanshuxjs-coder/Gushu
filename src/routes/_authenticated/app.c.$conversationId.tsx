@@ -135,6 +135,10 @@ function ChatPage() {
   const pullTriggeredRef = useRef(false);
   const [pullToRefreshProgress, setPullToRefreshProgress] = useState(0);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+  const [pullRefreshStatus, setPullRefreshStatus] = useState<string | null>(null);
+  const pullRefreshFoundMessagesRef = useRef(false);
+  const pullRefreshFailedRef = useRef(false);
+  const pullRefreshStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pullRefreshStartYRef = useRef<number | null>(null);
   const pullRefreshTriggeredRef = useRef(false);
   const pullRefreshRequestedRef = useRef(false);
@@ -441,6 +445,7 @@ function ChatPage() {
         }
 
         if (!cancelled && incoming.length > 0) {
+          if (pullRefreshRequestedRef.current) pullRefreshFoundMessagesRef.current = true;
           const incomingFromOther = incoming.filter((message: any) =>
             message.sender_id !== meId && message.message_type !== "system"
           );
@@ -478,6 +483,9 @@ function ChatPage() {
             const fallbackIncoming = fallbackPage.messages.filter(
               (message: any) => !current.some((cachedMessage: any) => cachedMessage.id === message.id),
             );
+            if (pullRefreshRequestedRef.current && fallbackIncoming.length > 0) {
+              pullRefreshFoundMessagesRef.current = true;
+            }
             const merged = mergeMessages(current, fallbackPage.messages);
             queryClient.setQueryData<any[]>(["messages", conversationId], merged);
             await writeCachedMessages(meId, conversationId, merged).catch(() => {});
@@ -488,12 +496,23 @@ function ChatPage() {
           }
         } catch (fallbackError) {
           console.error("[Gushu] Latest-page message recovery also failed", { conversationId, error: fallbackError });
+          if (pullRefreshRequestedRef.current) pullRefreshFailedRef.current = true;
         }
       } finally {
         messageSyncInFlightRef.current = false;
         if (pullRefreshRequestedRef.current) {
           pullRefreshRequestedRef.current = false;
           setIsPullRefreshing(false);
+          const resultText = pullRefreshFailedRef.current
+            ? "Couldn't check for new messages. Pull up to retry."
+            : pullRefreshFoundMessagesRef.current
+              ? "New messages loaded."
+              : "No new messages.";
+          setPullRefreshStatus(resultText);
+          pullRefreshFoundMessagesRef.current = false;
+          pullRefreshFailedRef.current = false;
+          if (pullRefreshStatusTimerRef.current) clearTimeout(pullRefreshStatusTimerRef.current);
+          pullRefreshStatusTimerRef.current = setTimeout(() => setPullRefreshStatus(null), 3000);
         }
         if (!cancelled) setRefreshingOnEntry(false);
         // If Realtime subscribed while a catch-up was running, run one more
@@ -816,6 +835,9 @@ function ChatPage() {
     } else if (shouldRefresh) {
       pullRefreshTriggeredRef.current = true;
       pullRefreshRequestedRef.current = true;
+      pullRefreshFoundMessagesRef.current = false;
+      pullRefreshFailedRef.current = false;
+      setPullRefreshStatus(null);
       setIsPullRefreshing(true);
       // Reuse the cursor-based incremental sync; this fetches only messages newer
       // than the latest confirmed local message and preserves the current history.
@@ -1891,11 +1913,21 @@ function ChatPage() {
               <div className="sticky bottom-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border border-border/70 bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur">
                 <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                   <span
-                    className="block h-full rounded-full bg-primary transition-[width] duration-75"
+                    className={cn(
+                      "block h-full rounded-full bg-primary transition-[width] duration-200 ease-out",
+                      isPullRefreshing && "animate-pulse",
+                    )}
                     style={{ width: `${isPullRefreshing ? 100 : Math.min(100, (pullToRefreshProgress / 72) * 100)}%` }}
                   />
                 </span>
-                <span>{isPullRefreshing ? "Checking for new messages…" : pullToRefreshProgress >= 72 ? "Release to check messages" : "Pull up to check messages"}</span>
+                <span className="transition-opacity duration-200">
+                  {isPullRefreshing ? "Searching for new messages…" : pullToRefreshProgress >= 72 ? "Release to search" : "Pull up to search for new messages"}
+                </span>
+              </div>
+            )}
+            {pullRefreshStatus && !isPullRefreshing && (
+              <div className="sticky bottom-0 z-30 mx-auto mb-2 w-fit animate-in fade-in slide-in-from-bottom-2 duration-300 rounded-full border border-border/70 bg-background/95 px-3 py-2 text-[11px] text-muted-foreground shadow-md backdrop-blur" role="status" aria-live="polite">
+                {pullRefreshStatus}
               </div>
             )}
             {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && !isMobile && (
