@@ -285,9 +285,6 @@ function AppShell() {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
         const message = payload.new as any;
         if (!message) return;
-        const activeConversationId = typeof window !== "undefined"
-          ? window.location.pathname.match(/\/app\/c\/([^/?#]+)/)?.[1]
-          : null;
         queryClient.setQueryData(["conversations"], (old: any) => {
           if (!Array.isArray(old)) return old;
           return old.map((conv: any) => {
