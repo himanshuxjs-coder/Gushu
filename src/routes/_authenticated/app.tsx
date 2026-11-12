@@ -305,14 +305,13 @@ function AppShell() {
                 },
                 last_message_at: message.created_at,
               } : {}),
-              // The active chat marks incoming messages as read; don't briefly bump
-              // its unread badge while its message list is already visible.
-              unread: message.sender_id === me?.id || activeConversationId === message.conversation_id
-                ? conv.unread
-                : (conv.unread ?? 0) + 1,
             };
           });
         });
+        // Never derive an unread total by blindly adding one: Realtime can
+        // redeliver events, and read receipts may race with INSERT delivery.
+        // Reconcile against the server's authoritative per-conversation count.
+        debounceInvalidation(queryClient, [["conversations"]], 250);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
         const message = payload.new as any;
@@ -334,6 +333,9 @@ function AppShell() {
             };
           });
         });
+        // UPDATE includes read-receipt changes. Re-fetching recalculates the
+        // unread badge after messages are marked as seen/read.
+        debounceInvalidation(queryClient, [["conversations"]], 250);
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, () => {
         // Refresh conversation previews when messages are deleted (e.g. expiry purge)
@@ -410,10 +412,10 @@ function AppShell() {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      queryClient.invalidateQueries({ queryKey: ["conversations"] });
-      queryClient.invalidateQueries({ queryKey: ["me"] });
-      await queryClient.refetchQueries({ queryKey: ["conversations"] });
-      await queryClient.refetchQueries({ queryKey: ["me"] });
+      await queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
+      await queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
+      await queryClient.refetchQueries({ queryKey: ["conversations"], exact: true, type: "active" });
+      await queryClient.refetchQueries({ queryKey: ["me"], exact: true, type: "active" });
       toast.success("Conversations refreshed");
     } catch {
       toast.error("Failed to refresh conversations");
