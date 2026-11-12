@@ -71,6 +71,7 @@ interface ChatHeaderProps {
   onLoadMessagesBetweenDates: (startDate: string, endDate: string) => Promise<void>;
   onRefreshLatestMessages: () => void;
   refreshingLatestMessages?: boolean;
+  latestMessagesRefreshStatus?: string | null;
 }
 
 export function ChatHeader({
@@ -88,6 +89,7 @@ export function ChatHeader({
   onLoadMessagesBetweenDates,
   onRefreshLatestMessages,
   refreshingLatestMessages = false,
+  latestMessagesRefreshStatus = null,
 }: ChatHeaderProps) {
   const leave = useServerFn(leaveConversation);
   const hideFn = useServerFn(toggleConversationHidden);
@@ -438,6 +440,16 @@ export function ChatHeader({
             <RefreshCw className={cn("size-3.5", refreshingLatestMessages && "animate-spin")} />
             {refreshingLatestMessages ? "Checking…" : "Check new"}
           </Button>
+          {latestMessagesRefreshStatus && !refreshingLatestMessages && (
+            <span
+              className="hidden max-w-44 truncate text-[11px] text-muted-foreground sm:inline"
+              role="status"
+              aria-live="polite"
+              title={latestMessagesRefreshStatus}
+            >
+              {latestMessagesRefreshStatus}
+            </span>
+          )}
           {/* Leave button */}
           <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
             <AlertDialogTrigger asChild>
