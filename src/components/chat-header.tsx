@@ -442,7 +442,7 @@ export function ChatHeader({
           </Button>
           {latestMessagesRefreshStatus && !refreshingLatestMessages && (
             <span
-              className="hidden max-w-44 truncate text-[11px] text-muted-foreground sm:inline"
+              className="max-w-[28vw] truncate text-[10px] text-muted-foreground sm:max-w-44 sm:text-[11px]"
               role="status"
               aria-live="polite"
               title={latestMessagesRefreshStatus}
