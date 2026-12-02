@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, useCallback, useMemo, lazy, Suspense
 import { createPortal } from "react-dom";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Reply, Smile, Trash2, Check, CheckCheck, RotateCcw, CreditCard as Edit2, Box, FileText, Play, Pause, Trash, MoreVertical, Plus, RefreshCw, Info, X, ZoomIn, ZoomOut, ArrowLeft } from "lucide-react";
+import { Copy, Reply, Smile, Trash2, Check, CheckCheck, RotateCcw, CreditCard as Edit2, Box, FileText, Play, Pause, Trash, MoreVertical, Plus, RefreshCw, Info, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { editMessage, saveMessage, unsaveMessage, signedMediaUrl, sendMessage } from "@/lib/messages.functions";
@@ -297,8 +297,7 @@ export const MessageBubble = memo(function MessageBubble({
         textarea.style.opacity = "0";
         document.body.appendChild(textarea);
         textarea.focus();
-        textarea.select();        document.execCommand("copy");
-        document.body.removeChild(textarea);
+        textarea.select();        document.execCommand("copy");        document.body.removeChild(textarea);
       }
       toast.success("Message copied");
     } catch (e: any) {
@@ -597,8 +596,7 @@ export const MessageBubble = memo(function MessageBubble({
                 <button
                   onClick={() => { setDraft(m.content ?? ""); setEditing(true); }}
                   className="opacity-0 transition-opacity group-hover:opacity-100"                >
-                  <Edit2 className="size-3" />
-                </button>
+                  <Edit2 className="size-3" />                </button>
               )}
               <button
                 onClick={() => onReply?.(m)}
@@ -897,8 +895,7 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [viewerOpen]);
+    };  }, [viewerOpen]);
 
   const resetView = () => {
     setZoom(1);
