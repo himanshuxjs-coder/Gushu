@@ -297,8 +297,7 @@ export const MessageBubble = memo(function MessageBubble({
         textarea.style.opacity = "0";
         document.body.appendChild(textarea);
         textarea.focus();
-        textarea.select();
-        document.execCommand("copy");
+        textarea.select();        document.execCommand("copy");
         document.body.removeChild(textarea);
       }
       toast.success("Message copied");
@@ -597,8 +596,7 @@ export const MessageBubble = memo(function MessageBubble({
               {mine && !editing && m.content && (
                 <button
                   onClick={() => { setDraft(m.content ?? ""); setEditing(true); }}
-                  className="opacity-0 transition-opacity group-hover:opacity-100"
-                >
+                  className="opacity-0 transition-opacity group-hover:opacity-100"                >
                   <Edit2 className="size-3" />
                 </button>
               )}
@@ -876,6 +874,9 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const touchState = useRef<{ distance: number; x: number; y: number; centerX: number; centerY: number } | null>(null);
+  const lastTouch = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!m.media_path) return;
@@ -899,11 +900,49 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
     };
   }, [viewerOpen]);
 
-  const openViewer = async (event?: React.MouseEvent) => {
+  const resetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const openViewer = (event?: React.MouseEvent) => {
     event?.preventDefault();
     event?.stopPropagation();
-    setZoom(1);
+    resetView();
     setViewerOpen(true);
+  };
+
+  const touchDistance = (touches: TouchList) => {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.hypot(dx, dy);
+  };
+
+  const handleViewerTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length === 2) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const centerX = (event.touches[0].clientX + event.touches[1].clientX) / 2 - rect.left;
+      const centerY = (event.touches[0].clientY + event.touches[1].clientY) / 2 - rect.top;
+      touchState.current = { distance: touchDistance(event.touches), x: pan.x, y: pan.y, centerX, centerY };
+      lastTouch.current = null;
+    } else if (event.touches.length === 1) {
+      lastTouch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    }
+  };
+
+  const handleViewerTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.cancelable) event.preventDefault();
+    if (event.touches.length === 2 && touchState.current) {
+      const nextZoom = Math.min(6, Math.max(1, zoom * (touchDistance(event.touches) / Math.max(1, touchState.current.distance))));
+      setZoom(nextZoom);
+      touchState.current.distance = touchDistance(event.touches);
+    } else if (event.touches.length === 1 && lastTouch.current && zoom > 1) {
+      const current = event.touches[0];
+      const dx = current.clientX - lastTouch.current.x;
+      const dy = current.clientY - lastTouch.current.y;
+      setPan((value) => ({ x: value.x + dx, y: value.y + dy }));
+      lastTouch.current = { x: current.clientX, y: current.clientY };
+    }
   };
 
   if (m.message_type === "image") {
@@ -912,7 +951,7 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
         <div className="mb-2 overflow-hidden rounded-xl ring-1 ring-black/10">
           <button
             type="button"
-            onClick={(event) => void openViewer(event)}
+            onClick={(event) => openViewer(event)}
             className="group block w-full cursor-zoom-in text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
             aria-label="Open image"
           >
@@ -931,47 +970,45 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
 
         {viewerOpen && url && typeof document !== "undefined" && createPortal(
           <div
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 px-2 py-3 backdrop-blur-sm sm:px-4"
+            className="fixed inset-0 z-[90] flex flex-col bg-black/95 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
             onClick={() => setViewerOpen(false)}
           >
-            <div
-              className="relative flex max-h-[94vh] max-w-[94vw] items-center justify-center overflow-hidden rounded-[24px] border border-white/10 bg-background/95 shadow-2xl"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/40 p-1 backdrop-blur-md">
-                <Button type="button" variant="ghost" size="icon" className="size-8 rounded-full text-white hover:bg-white/10 hover:text-white" onClick={() => setZoom((value) => Math.max(1, Number((value - 0.25).toFixed(2))))}>
-                  <ZoomOut className="size-4" />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" className="size-8 rounded-full text-white hover:bg-white/10 hover:text-white" onClick={() => setZoom((value) => Math.min(3, Number((value + 0.25).toFixed(2))))}>
-                  <ZoomIn className="size-4" />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" className="size-8 rounded-full text-white hover:bg-white/10 hover:text-white" onClick={() => setZoom(1)}>
-                  <RotateCcw className="size-4" />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" className="size-8 rounded-full text-white hover:bg-white/10 hover:text-white" onClick={() => setViewerOpen(false)}>
-                  <ArrowLeft className="size-4" />
-                </Button>
-              </div>
+            <div className="flex shrink-0 items-center justify-end gap-2 pb-3" onClick={(event) => event.stopPropagation()}>
+              <Button type="button" variant="ghost" size="icon" aria-label="Zoom out" className="size-10 rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white" onClick={() => setZoom((value) => Math.max(1, value - 0.25))}>
+                <ZoomOut className="size-5" />
+              </Button>
+              <Button type="button" variant="ghost" size="icon" aria-label="Zoom in" className="size-10 rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white" onClick={() => setZoom((value) => Math.min(6, value + 0.25))}>
+                <ZoomIn className="size-5" />
+              </Button>
+              <Button type="button" variant="ghost" size="icon" aria-label="Reset zoom" className="size-10 rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white" onClick={resetView}>
+                <RotateCcw className="size-5" />
+              </Button>
+              <Button type="button" variant="ghost" size="icon" aria-label="Close image" className="size-10 rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white" onClick={() => setViewerOpen(false)}>
+                <X className="size-5" />
+              </Button>
+            </div>
 
-              <div
-                className="flex min-h-0 max-h-[94vh] max-w-[94vw] items-center justify-center overflow-auto bg-black/5 p-2 sm:p-4"
-                onWheel={(event) => {
-                  event.preventDefault();
-                  setZoom((value) => {
-                    const next = value + (event.deltaY < 0 ? 0.25 : -0.25);
-                    return Math.min(3, Math.max(1, Number(next.toFixed(2))));
-                  });
-                }}
-              >
-                <img
-                  src={url}
-                  alt={m.media_name ?? ""}
-                  className="max-h-[86vh] max-w-[90vw] object-contain transition-transform duration-200"
-                  style={{ transform: `scale(${zoom})` }}
-                />
-              </div>
+            <div
+              className="flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+              style={{ touchAction: "none" }}
+              onClick={(event) => event.stopPropagation()}
+              onTouchStart={handleViewerTouchStart}
+              onTouchMove={handleViewerTouchMove}
+              onTouchEnd={() => { touchState.current = null; lastTouch.current = null; }}
+              onWheel={(event) => {
+                event.preventDefault();
+                setZoom((value) => Math.min(6, Math.max(1, value + (event.deltaY < 0 ? 0.25 : -0.25))));
+              }}
+            >
+              <img
+                src={url}
+                alt={m.media_name ?? ""}
+                draggable={false}
+                className="max-h-full max-w-full select-none object-contain"
+                style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`, transformOrigin: "center center" }}
+              />
             </div>
           </div>,
           document.body
@@ -1050,4 +1087,3 @@ function AudioPlayer({ src }: { src: string }) {
     </div>
   );
 }
-
