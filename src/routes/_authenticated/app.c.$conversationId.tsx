@@ -985,32 +985,13 @@ function ChatPage() {
     };
   }, [conversationId]);
 
-  // Realtime subscription — handles messages, settings, deletions, reactions, saves, profiles
+  // Upload progress uses its own topic. Composer must not share the main chat
+  // topic: Supabase reuses same-name channels, and adding listeners after the
+  // main channel has subscribed throws and crashes the chat route.
   useEffect(() => {
     if (!conversationId) return;
-    const ch = supabase
-      .channel(`chat:${conversationId}`, { config: { broadcast: { self: true } } })
-      .on("broadcast", { event: "messages-seen" }, ({ payload }) => {
-        const data = payload as { userId?: string; messageIds?: string[]; seenAt?: string };
-        if (!data?.userId || data.userId === meId || !Array.isArray(data.messageIds) || !data.messageIds.length) return;
-        const seenIds = new Set(data.messageIds);
-        const seenAt = data.seenAt || new Date().toISOString();
-        // Broadcast receipts make the sender's ticks update immediately; the
-        // database UPDATE remains the durable source of truth and reconciles later.
-        queryClient.setQueryData(["messages", conversationId], (old: any) => {
-          if (!Array.isArray(old)) return old;
-          return old.map((message: any) => {
-            if (!seenIds.has(message.id) || message.sender_id !== meId) return message;
-            return {
-              ...message,
-              seen_at: message.seen_at ?? seenAt,
-              first_read_at: message.first_read_at ?? seenAt,
-              read_at: message.read_at ?? seenAt,
-              viewed_at: message.viewed_at ?? seenAt,
-            };
-          });
-        });
-      })
+    const uploadChannel = supabase
+      .channel(`chat-upload:${conversationId}`, { config: { broadcast: { self: false } } })
       .on("broadcast", { event: "upload-state" }, ({ payload }) => {
         const data = payload as PendingMediaUpload & { action: string };
         if (!data?.uploadId || data.senderId === meId) return;
@@ -1063,6 +1044,40 @@ function ChatPage() {
             action: data.action === "start" ? "start" : "progress",
           },
         }));
+      })
+    subscribeWithReconnect(uploadChannel);
+    return () => {
+      pendingUploadTimersRef.current.forEach((timer) => clearTimeout(timer));
+      pendingUploadTimersRef.current.clear();
+      void supabase.removeChannel(uploadChannel);
+    };
+  }, [conversationId, meId, queryClient]);
+
+  // Realtime subscription — handles messages, settings, deletions, reactions, saves, profiles
+  useEffect(() => {
+    if (!conversationId) return;
+    const ch = supabase
+      .channel(`chat:${conversationId}`, { config: { broadcast: { self: true } } })
+      .on("broadcast", { event: "messages-seen" }, ({ payload }) => {
+        const data = payload as { userId?: string; messageIds?: string[]; seenAt?: string };
+        if (!data?.userId || data.userId === meId || !Array.isArray(data.messageIds) || !data.messageIds.length) return;
+        const seenIds = new Set(data.messageIds);
+        const seenAt = data.seenAt || new Date().toISOString();
+        // Broadcast receipts make the sender's ticks update immediately; the
+        // database UPDATE remains the durable source of truth and reconciles later.
+        queryClient.setQueryData(["messages", conversationId], (old: any) => {
+          if (!Array.isArray(old)) return old;
+          return old.map((message: any) => {
+            if (!seenIds.has(message.id) || message.sender_id !== meId) return message;
+            return {
+              ...message,
+              seen_at: message.seen_at ?? seenAt,
+              first_read_at: message.first_read_at ?? seenAt,
+              read_at: message.read_at ?? seenAt,
+              viewed_at: message.viewed_at ?? seenAt,
+            };
+          });
+        });
       })
       .on(
         "postgres_changes",
