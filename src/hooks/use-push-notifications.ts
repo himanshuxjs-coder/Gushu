@@ -128,9 +128,9 @@ export const usePushNotifications = (userId: string | undefined) => {
         console.log('Push notification received:', notification);
       });
 
-      await PushNotifications.addListener('pushNotificationActionPerformed', (notification) => {
-        console.log('Push notification action performed:', notification);
-        window.location.href = '/app';
+      // Notification taps are intentionally inert; do not redirect anywhere.
+      await PushNotifications.addListener('pushNotificationActionPerformed', () => {
+        console.log('Push notification tap ignored by design');
       });
     };
 
