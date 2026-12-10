@@ -1184,7 +1184,9 @@ export function Composer({
           ref={textareaRef}
           defaultValue=""
           onChange={(e) => handleTextChange(e.target.value)}
+          readOnly={emoji}
           onFocus={() => {
+            if (emoji) setEmoji(false);
             setIsFocused(true);
             onFocus?.();
           }}
@@ -1203,7 +1205,7 @@ export function Composer({
           className="min-h-[40px] flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-sm focus-visible:ring-0 sm:py-2"
         />
 
-        <EmojiPickerWrapper setText={setComposerText} inputRef={textareaRef} />
+        <EmojiPickerWrapper setText={setComposerText} inputRef={textareaRef} open={emoji} setOpen={setEmoji} />
 
         {!hasText && (
           <div className="flex items-center gap-1 sm:gap-2">            <Button
@@ -1340,12 +1342,15 @@ export function Composer({
 function EmojiPickerWrapper({
   setText,
   inputRef,
+  open,
+  setOpen,
 }: {
   setText: (t: string | ((prev: string) => string)) => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }) {
   const isMobile = useIsMobile();
-  const [open, setOpen] = useState(false);
 
   // Keep the native keyboard and custom emoji panel mutually exclusive.
   // Focusing the message field always closes the picker; opening the picker
@@ -1361,10 +1366,14 @@ function EmojiPickerWrapper({
   const togglePicker = () => {
     const next = !open;
     if (next && isMobile) {
+      // Make the composer read-only before dismissing the system keyboard.
+      // This prevents Android WebView from reopening it while the picker is visible.
       inputRef.current?.blur();
-      if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
+      window.setTimeout(() => {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+      }, 0);
     }
     setOpen(next);
   };
