@@ -1347,12 +1347,26 @@ function EmojiPickerWrapper({
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
 
+  // Keep the native keyboard and custom emoji panel mutually exclusive.
+  // Focusing the message field always closes the picker; opening the picker
+  // explicitly blurs the field so mobile browsers dismiss the native keyboard.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const handleInputFocus = () => setOpen(false);
+    input.addEventListener("focus", handleInputFocus);
+    return () => input.removeEventListener("focus", handleInputFocus);
+  }, [inputRef]);
+
   const togglePicker = () => {
-    setOpen((current) => {
-      const next = !current;
-      if (next && isMobile) inputRef.current?.blur();
-      return next;
-    });
+    const next = !open;
+    if (next && isMobile) {
+      inputRef.current?.blur();
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    }
+    setOpen(next);
   };
 
   const onEmoji = (d: any) => {
