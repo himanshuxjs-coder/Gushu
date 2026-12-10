@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, useCallback, useMemo, lazy, Suspense } from "react";
+import { memo, useEffect, useRef, useState, useCallback, useMemo, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,13 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MessageInfoDialog } from "@/components/message-info-dialog";
-
-const LazyEmojiPicker = lazy(async () => {
-  const mod = await import("emoji-picker-react");
-  return {
-    default: (props: any) => <mod.default {...props} />,
-  };
-});
+import { LazyEmojiPicker } from "@/lib/lazy-emoji-picker";
 
 export type Message = {
   id: string;
