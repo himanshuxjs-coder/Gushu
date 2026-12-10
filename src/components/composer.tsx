@@ -134,6 +134,7 @@ export function Composer({
   const hasTextRef = useRef(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadIndicatorExiting, setUploadIndicatorExiting] = useState(false);
+  const uploadIndicatorExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cancelUploadDialogOpen, setCancelUploadDialogOpen] = useState(false);
   const uploadInProgressRef = useRef(false);
   const activeUploadRef = useRef<{ xhr: XMLHttpRequest | null; path: string | null; cancelled: boolean } | null>(null);
@@ -549,6 +550,8 @@ export function Composer({
 
     uploadInProgressRef.current = true;
     activeUploadRef.current = { xhr: null, path: null, cancelled: false };
+    if (uploadIndicatorExitTimerRef.current) clearTimeout(uploadIndicatorExitTimerRef.current);
+    uploadIndicatorExitTimerRef.current = null;
     setUploadProgress(0);
     setUploadIndicatorExiting(false);
     let uploadMessageSent = false;
@@ -615,10 +618,11 @@ export function Composer({
       });
       uploadMessageSent = true;
       setUploadIndicatorExiting(true);
-      window.setTimeout(() => {
+      uploadIndicatorExitTimerRef.current = setTimeout(() => {
         setUploadProgress(null);
         setUploadIndicatorExiting(false);
-      }, 260);
+        uploadIndicatorExitTimerRef.current = null;
+      }, 300);
       emitUploadState("complete", 100);
     } catch (e: any) {
       const cancelled = Boolean(activeUploadRef.current?.cancelled);
@@ -636,8 +640,10 @@ export function Composer({
       activeUploadRef.current = null;
       liveUploadRef.current = null;
       uploadInProgressRef.current = false;
-      if (!uploadMessageSent) setUploadProgress(null);
-      setUploadIndicatorExiting(false);
+      if (!uploadMessageSent) {
+        setUploadProgress(null);
+        setUploadIndicatorExiting(false);
+      }
       setCancelUploadDialogOpen(false);
     }
   }
@@ -647,6 +653,8 @@ export function Composer({
       if (uploadInProgressRef.current) return;
       uploadInProgressRef.current = true;
       activeUploadRef.current = { xhr: null, path: null, cancelled: false };
+      if (uploadIndicatorExitTimerRef.current) clearTimeout(uploadIndicatorExitTimerRef.current);
+      uploadIndicatorExitTimerRef.current = null;
       setUploadProgress(0);
       setUploadIndicatorExiting(false);
       let uploadMessageSent = false;
@@ -665,10 +673,11 @@ export function Composer({
         await send({ data: { conversationId, media: { path, mime: blob.type, name, size: blob.size, kind } } });
         uploadMessageSent = true;
         setUploadIndicatorExiting(true);
-        window.setTimeout(() => {
+        uploadIndicatorExitTimerRef.current = setTimeout(() => {
           setUploadProgress(null);
           setUploadIndicatorExiting(false);
-        }, 260);
+          uploadIndicatorExitTimerRef.current = null;
+        }, 300);
         emitUploadState("complete", 100);
         if (kind === "audio") setShowVoice(false);
         if (kind === "image" || kind === "video") setShowCamera(false);
@@ -688,8 +697,10 @@ export function Composer({
         activeUploadRef.current = null;
         liveUploadRef.current = null;
         uploadInProgressRef.current = false;
-        if (!uploadMessageSent) setUploadProgress(null);
-        setUploadIndicatorExiting(false);
+        if (!uploadMessageSent) {
+          setUploadProgress(null);
+          setUploadIndicatorExiting(false);
+        }
         setCancelUploadDialogOpen(false);
       }
     },
