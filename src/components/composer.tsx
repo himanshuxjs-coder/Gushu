@@ -210,7 +210,7 @@ export function Composer({
   useEffect(() => {
     const channel = supabase.channel("upload:" + conversationId, { config: { broadcast: { self: false } } });
     uploadChannelRef.current = channel;
-    channel.subscribe();
+    subscribeWithReconnect(channel);
     return () => {
       uploadChannelRef.current = null;
       void supabase.removeChannel(channel);
