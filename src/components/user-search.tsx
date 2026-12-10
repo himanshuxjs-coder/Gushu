@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Search, Loader as Loader2, Lock, Eye, KeyRound } from "lucide-react";
 import { searchUsers } from "@/lib/profiles.functions";
-import { getOrCreateConversation, checkConversationAccess } from "@/lib/conversations.functions";
+import { getOrCreateConversation, checkConversationAccess, getConversation } from "@/lib/conversations.functions";
+import { getConversationSettings } from "@/lib/conversation-settings.functions";
+import { listMessages } from "@/lib/messages.functions";
 import { findHiddenChatByCode, verifyConversationSecretCode } from "@/lib/conversation-settings.functions";
 import { Avatar } from "@/components/avatar";
 import { ProfileView } from "@/components/profile-view";
@@ -54,6 +57,10 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
   const findHidden = useServerFn(findHiddenChatByCode);
   const verifySecret = useServerFn(verifyConversationSecretCode);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const getConversationFn = useServerFn(getConversation);
+  const getSettingsFn = useServerFn(getConversationSettings);
+  const listMessagesFn = useServerFn(listMessages);
   const unlockHidden = useHiddenStore((s: any) => s.unlock);
   const ref = useRef<HTMLDivElement>(null);
   const requestIdRef = useRef(0);
@@ -62,6 +69,45 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
   const verifiedSecretCodeCacheRef = useRef(new Map<string, { conversationId: string; savedAt: number }>());
   const [profileOpen, setProfileOpen] = useState(false);
   const [fullProfile, setFullProfile] = useState<any>(null);
+
+  // Warm the exact query keys used by the chat route while navigation starts.
+  // Message history is never prefetched for a PIN-locked chat; hidden chats are
+  // prefetched only after the secret code has been verified in this session.
+  const warmChat = useCallback((conversationId: string, verifiedHidden = false) => {
+    void Promise.all([
+      queryClient.fetchQuery({
+        queryKey: ["conversation", conversationId],
+        queryFn: () => getConversationFn({ data: { id: conversationId } }),
+        staleTime: 30_000,
+      }),
+      queryClient.fetchQuery({
+        queryKey: ["conv-settings", conversationId],
+        queryFn: () => getSettingsFn({ data: { conversationId } }),
+        staleTime: 0,
+      }),
+    ]).then(async ([, settings]) => {
+      const pinLocked = !!settings?.is_locked && !!settings?.pin_hash;
+      const secretLocked = !!settings?.is_hidden && !!settings?.secret_code_hash;
+      if (pinLocked || (secretLocked && !verifiedHidden)) return;
+
+      await queryClient.prefetchQuery({
+        queryKey: ["messages", conversationId],
+        queryFn: async () => {
+          const page = await listMessagesFn({ data: { conversationId, limit: 100 } });
+          queryClient.setQueryData(["messages-pagination", conversationId], {
+            hasMoreOlder: page.hasMoreOlder,
+            beforeCreatedAt: page.nextBeforeCreatedAt,
+            beforeId: page.nextBeforeId,
+          });
+          return page.messages;
+        },
+        staleTime: 15_000,
+      });
+    }).catch((error) => {
+      // Navigation must never wait for speculative prefetching to succeed.
+      console.debug("[Gushu] Chat prefetch skipped", { conversationId, error });
+    });
+  }, [getConversationFn, getSettingsFn, listMessagesFn, queryClient]);
 
   const openProfile = useCallback(async (user: R) => {
     setProfileOpen(true);
@@ -193,10 +239,12 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
     setOpeningUserId(user.id);
     setOpeningFailedUserId(null);
 
+    const cachedConversation = queryClient.getQueryData<any[]>(["conversations"])
+      ?.find((item) => item.other?.id === user.id);
     let conversationId =
       retryConversationRef.current?.userId === user.id
         ? retryConversationRef.current.conversationId
-        : null;
+        : cachedConversation?.id ?? null;
     let lastError: unknown = null;
 
     try {
@@ -225,6 +273,10 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
             retryConversationRef.current = null;
             return;
           }
+
+          // Start loading chat metadata and (when permitted) the latest messages
+          // before the route mounts, so the first render can use warm cache data.
+          warmChat(conversationId);
 
           const targetPath = `/app/c/${conversationId}`;
           try {
@@ -287,6 +339,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
     setOpen(false);
     setCodeMatch(null);
     unlockHidden(match.conversationId);
+    warmChat(match.conversationId, true);
     navigate({ to: "/app/c/$conversationId", params: { conversationId: match.conversationId } });
     toast.success("Hidden chat unlocked");
   }
@@ -303,6 +356,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
         setSecretCodePrompt(null);
         setSecretCodeInput("");
         unlockHidden(secretCodePrompt.conversationId);
+        warmChat(secretCodePrompt.conversationId, true);
         navigate({ to: "/app/c/$conversationId", params: { conversationId: secretCodePrompt.conversationId } });
         toast.success("Hidden chat unlocked");
       } else {
