@@ -439,6 +439,48 @@ export const createMediaUpload = createServerFn({ method: "POST" })
     return { path, token: signed.token };
   });
 
+export const cancelMediaUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({
+      conversationId: z.string().uuid(),
+      path: z.string().min(1).max(300),
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    if (!data.path.startsWith(`${data.conversationId}/`)) {
+      throw new Error("Invalid upload path");
+    }
+
+    const { data: conversation, error: conversationError } = await context.supabase
+      .from("conversations")
+      .select("user1_id, user2_id")
+      .eq("id", data.conversationId)
+      .maybeSingle();
+    if (conversationError) throw conversationError;
+    if (!conversation || ![conversation.user1_id, conversation.user2_id].includes(context.userId)) {
+      throw new Error("Forbidden");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: storedObject, error: lookupError } = await supabaseAdmin
+      .schema("storage")
+      .from("objects")
+      .select("id, owner_id")
+      .eq("bucket_id", "chat-media")
+      .eq("name", data.path)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+
+    // A participant may only remove an upload object owned by their own account.
+    if (!storedObject) return { ok: true };
+    if (storedObject.owner_id !== context.userId) throw new Error("Forbidden");
+
+    const { error: removeError } = await supabaseAdmin.storage.from("chat-media").remove([data.path]);
+    if (removeError) throw removeError;
+    return { ok: true };
+  });
+
 export const signedMediaUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({ path: z.string().min(1).max(300) }).parse(input))
