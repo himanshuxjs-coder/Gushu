@@ -1104,8 +1104,20 @@ function ChatPage() {
         { event: "*", schema: "public", table: "conversation_settings", filter: `conversation_id=eq.${conversationId}` },
         (payload) => {
           const newSettings = payload.new as any;
-          // Only update settings from THIS user's row to avoid cross-user contamination
-          if (newSettings?.user_id && newSettings.user_id !== meId) return;
+          // A shared lock is intentionally written to both participants' rows.
+          // Do not merge the other participant's private settings (PIN hash, theme, etc.),
+          // but do propagate their lock state to this user's active chat immediately.
+          if (newSettings?.user_id && newSettings.user_id !== meId) {
+            if (newSettings.is_locked === true) {
+              queryClient.setQueryData(["conv-settings", conversationId], (old: any) => ({
+                ...old,
+                is_locked: true,
+              }));
+              setIsUnlocked(false);
+              setShowPinPrompt(true);
+            }
+            return;
+          }
           queryClient.setQueryData(["conv-settings", conversationId], (old: any) => ({ ...old, ...newSettings }));
           // Only refetch messages when cleared_at changes AND it's newer than what we have.
           // Use a targeted merge instead of invalidating to avoid losing newer messages.
