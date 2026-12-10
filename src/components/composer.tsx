@@ -86,7 +86,7 @@ async function uploadSignedMediaWithProgress(
       }
       reject(new Error(message));
     };
-    if (isCancelled()) { xhr.abort(); return; }
+    if (isCancelled()) { reject(new DOMException("Upload cancelled", "AbortError")); return; }
     const formData = new FormData();
     formData.append("cacheControl", "3600");
     formData.append("", body);
