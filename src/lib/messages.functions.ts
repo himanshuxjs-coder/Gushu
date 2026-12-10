@@ -463,7 +463,7 @@ export const cancelMediaUpload = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: storedObject, error: lookupError } = await supabaseAdmin
+    const { data: storedObject, error: lookupError } = await (supabaseAdmin as any)
       .schema("storage")
       .from("objects")
       .select("id, owner_id")
