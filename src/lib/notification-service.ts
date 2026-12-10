@@ -127,6 +127,10 @@ let pushRegistrationUserId: string | null = null;
 let pushRegistrationInFlightUserId: string | null = null;
 let pushVisibilityCleanup: (() => void) | null = null;
 
+// Force one fresh native FCM token on the next app launch after this fix.
+// This removes stale device tokens that FCM has already marked UNREGISTERED.
+const PUSH_TOKEN_REGISTRATION_VERSION = "2026-12-10";
+
 export function setActiveConversationId(conversationId: string | null) {
   activeConversationId = conversationId;
 }
@@ -300,6 +304,24 @@ async function registerPushNotifications(userId: string) {
       });
     }
 
+    // Rotate the native token once for this release. FCM reports a large
+    // number of previously stored tokens as UNREGISTERED; remove the old
+    // database row before asking Firebase for a fresh registration token.
+    if (localStorage.getItem("push_token_registration_version") !== PUSH_TOKEN_REGISTRATION_VERSION) {
+      const previousToken = localStorage.getItem("fcm_token");
+      if (previousToken) {
+        await removePushTokenFromServer(previousToken).catch((error) => {
+          console.warn("[Push] Could not remove previous token before refresh:", error);
+        });
+      }
+      localStorage.removeItem("fcm_token");
+      try {
+        await PushNotifications.unregister();
+      } catch (error) {
+        console.warn("[Push] Existing native token could not be cleared; continuing registration:", error);
+      }
+    }
+
     if (!pushListenersRegistered) {
       await PushNotifications.addListener("registration", (token: Token) => {
         const previousToken = localStorage.getItem("fcm_token");
@@ -432,6 +454,7 @@ async function savePushToken(userId: string, token: string) {
     }
 
     localStorage.setItem("fcm_token", token);
+    localStorage.setItem("push_token_registration_version", PUSH_TOKEN_REGISTRATION_VERSION);
   } catch (error) {
     console.error("[Push] FCM token registration error:", error);
   }
