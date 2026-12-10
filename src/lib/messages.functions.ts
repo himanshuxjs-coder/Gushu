@@ -472,20 +472,23 @@ export const cancelMediaUpload = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: storedObject, error: lookupError } = await (supabaseAdmin as any)
+    const objectPaths = [data.path, `${data.path}.thumb.webp`];
+    const { data: storedObjects, error: lookupError } = await (supabaseAdmin as any)
       .schema("storage")
       .from("objects")
-      .select("id, owner_id")
+      .select("name, owner_id")
       .eq("bucket_id", "chat-media")
-      .eq("name", data.path)
-      .maybeSingle();
+      .in("name", objectPaths);
     if (lookupError) throw lookupError;
 
-    // A participant may only remove an upload object owned by their own account.
-    if (!storedObject) return { ok: true };
-    if (storedObject.owner_id !== context.userId) throw new Error("Forbidden");
+    // Both the original and its preview must belong to the requesting user.
+    const ownedObjects = (storedObjects ?? []).filter((item: any) => objectPaths.includes(item.name));
+    if (ownedObjects.some((item: any) => item.owner_id !== context.userId)) throw new Error("Forbidden");
+    if (ownedObjects.length === 0) return { ok: true };
 
-    const { error: removeError } = await supabaseAdmin.storage.from("chat-media").remove([data.path]);
+    const { error: removeError } = await supabaseAdmin.storage
+      .from("chat-media")
+      .remove(ownedObjects.map((item: any) => item.name));
     if (removeError) throw removeError;
     return { ok: true };
   });
