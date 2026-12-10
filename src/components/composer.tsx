@@ -62,16 +62,16 @@ async function uploadSignedMediaWithProgress(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     onXhr(xhr);
-    xhr.open("POST", `${supabaseUrl}/storage/v1/object/upload/sign/chat-media/${encodeURI(path)}?token=${encodeURIComponent(token)}`);
+    const encodedPath = path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+    xhr.open("PUT", `${supabaseUrl}/storage/v1/object/upload/sign/chat-media/${encodedPath}?token=${encodeURIComponent(token)}`);
     xhr.setRequestHeader("apikey", publishableKey);
-    xhr.setRequestHeader("Content-Type", contentType || "application/octet-stream");
     xhr.setRequestHeader("x-upsert", "false");
     if (session?.access_token) xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
     };
     xhr.onerror = () => reject(new Error("Network error while uploading media"));
-    xhr.onabort = () => reject(new Error("Media upload was cancelled"));
+    xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress(100);
@@ -88,7 +88,10 @@ async function uploadSignedMediaWithProgress(
       reject(new Error(message));
     };
     if (isCancelled()) { xhr.abort(); return; }
-    xhr.send(body);
+    const formData = new FormData();
+    formData.append("cacheControl", "3600");
+    formData.append("", body);
+    xhr.send(formData);
   });
 }
 
