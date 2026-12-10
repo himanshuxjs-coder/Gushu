@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { Paperclip, Send, Smile, Loader as Loader2, X, Mic, Camera, CalendarClock, ChevronUp, Pencil, Trash2 } from "lucide-react";
+import { Paperclip, Send, Smile, Keyboard, Loader as Loader2, X, Mic, Camera, CalendarClock, ChevronUp, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -1363,11 +1363,20 @@ function EmojiPickerWrapper({
     return () => input.removeEventListener("focus", handleInputFocus);
   }, [inputRef]);
 
+  const switchToTextKeyboard = () => {
+    setOpen(false);
+    // Wait for readOnly={false} to reach the textarea before restoring focus.
+    window.setTimeout(() => inputRef.current?.focus(), 60);
+  };
+
   const togglePicker = () => {
-    const next = !open;
-    if (next && isMobile) {
+    if (open) {
+      switchToTextKeyboard();
+      return;
+    }
+    if (isMobile) {
       // Make the composer read-only before dismissing the system keyboard.
-      // This prevents Android WebView from reopening it while the picker is visible.
+      // This prevents Android WebView from reopening it while the emoji keyboard is visible.
       inputRef.current?.blur();
       window.setTimeout(() => {
         if (document.activeElement instanceof HTMLElement) {
@@ -1375,7 +1384,7 @@ function EmojiPickerWrapper({
         }
       }, 0);
     }
-    setOpen(next);
+    setOpen(true);
   };
 
   const onEmoji = (d: any) => {
@@ -1417,7 +1426,7 @@ function EmojiPickerWrapper({
           size="icon"
           variant="ghost"
           onClick={togglePicker}
-          aria-label={open ? "Close emoji picker" : "Open emoji picker"}
+          aria-label={open ? "Switch to text keyboard" : "Open emoji keyboard"}
           aria-expanded={open}
           className={cn(
             "size-8 rounded-xl transition-all duration-200 sm:size-10",
@@ -1426,7 +1435,7 @@ function EmojiPickerWrapper({
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          {open ? <X className="size-4" /> : <Smile className="size-4" />}
+          {open ? <Keyboard className="size-4" /> : <Smile className="size-4" />}
         </Button>
 
         <div
@@ -1445,16 +1454,17 @@ function EmojiPickerWrapper({
         >
           <div className="mb-2 flex h-9 items-center justify-between px-1">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-foreground">EMOJI</p>
-              <p className="text-[10px] text-muted-foreground">Find the perfect reaction</p>
+              <p className="text-xs font-semibold tracking-wide text-foreground">EMOJI KEYBOARD</p>
+              <p className="text-[10px] text-muted-foreground">Choose an emoji to insert</p>
             </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close emoji picker"
-              className="grid size-8 place-items-center rounded-xl border border-border/70 bg-muted/70 text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground active:scale-95"
+              onClick={switchToTextKeyboard}
+              aria-label="Switch to text keyboard"
+              className="flex h-8 items-center gap-1.5 rounded-xl border border-border/70 bg-muted/70 px-2.5 text-xs font-semibold text-foreground transition-all duration-200 hover:bg-muted active:scale-95"
             >
-              <X className="size-4" />
+              <Keyboard className="size-3.5" />
+              ABC
             </button>
           </div>
           <div className="h-[calc(100%-2.75rem)] overflow-hidden rounded-xl">
