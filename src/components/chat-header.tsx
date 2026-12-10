@@ -26,7 +26,7 @@ import { PrivateNotesDrawer } from "@/components/private-notes-drawer";
 import { PinDialog } from "@/components/pin-dialog";
 import { PremiumDropdownMenu, PremiumMenuItem, PremiumMenuSeparator } from "@/components/premium-dropdown-menu";
 import { leaveConversation } from "@/lib/conversations.functions";
-import { toggleConversationHidden, clearConversation, removeFromInbox } from "@/lib/conversation-settings.functions";
+import { toggleConversationHidden, clearConversation, removeFromInbox, lockConversationForBoth } from "@/lib/conversation-settings.functions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { verifyConversationPin } from "@/lib/conversation-settings.functions";
@@ -63,6 +63,7 @@ interface ChatHeaderProps {
   settings: Settings | null;
   onSettingsChange: (s: Partial<Settings>) => void;
   onUnlocked: () => void;
+  onLocked: () => void;
   isUnlocked: boolean;
   isHiddenLocked?: boolean;
   loading?: boolean;
@@ -81,6 +82,7 @@ export function ChatHeader({
   settings,
   onSettingsChange,
   onUnlocked,
+  onLocked,
   isUnlocked,
   isHiddenLocked,
   loading,
@@ -95,6 +97,7 @@ export function ChatHeader({
   const hideFn = useServerFn(toggleConversationHidden);
   const clearFn = useServerFn(clearConversation);
   const removeFn = useServerFn(removeFromInbox);
+  const lockBothFn = useServerFn(lockConversationForBoth);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -302,6 +305,26 @@ export function ChatHeader({
     }
   }
 
+  async function handleLockForBoth() {
+    if (!settings?.pin_hash) {
+      toast.error("Set your chat PIN before locking this conversation");
+      return;
+    }
+    setBusy(true);
+    try {
+      await lockBothFn({ data: { conversationId } });
+      onSettingsChange({ is_locked: true });
+      onLocked();
+      await queryClient.invalidateQueries({ queryKey: ["conv-settings", conversationId] });
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      toast.success("Chat locked for both participants");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not lock chat for both participants");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handlePinVerify(pin: string): Promise<boolean | void> {
     // Universal duress trigger: resolve this account's chat with the designated decoy user.
     if (pin === "000000") {
@@ -449,6 +472,20 @@ export function ChatHeader({
             >
               {latestMessagesRefreshStatus}
             </span>
+          )}
+          {settings?.pin_hash && isUnlocked && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="shrink-0 text-amber-400 hover:bg-amber-400/10 hover:text-amber-300"
+              onClick={handleLockForBoth}
+              disabled={busy}
+              aria-label="Lock chat for both participants"
+              title="Lock chat for both participants"
+            >
+              <Lock className="size-4" />
+            </Button>
           )}
           {/* Leave button */}
           <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>

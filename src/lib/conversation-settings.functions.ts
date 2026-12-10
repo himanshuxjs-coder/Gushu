@@ -94,6 +94,19 @@ export const removeConversationPin = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const lockConversationForBoth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({ conversationId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.rpc("lock_conversation_for_both", {
+      p_conversation_id: data.conversationId,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const toggleConversationLock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) =>
