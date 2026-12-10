@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -26,45 +26,52 @@ export function PinDialog({ open, title, description, onSubmit, onCancel, errorM
   const [loading, setLoading] = useState(false);
   const pinRef = useRef("");
   const submittingRef = useRef(false);
+  const onSubmitRef = useRef(onSubmit);
+  const errorMessageRef = useRef(errorMessage);
 
-  const digits = ["1","2","3","4","5","6","7","8","9","","0","⌫"];
+  // Keep callbacks current without rebuilding the keypad/keyboard handlers.
+  onSubmitRef.current = onSubmit;
+  errorMessageRef.current = errorMessage;
+
+  const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
   useEffect(() => {
-    if (open) {
-      pinRef.current = "";
-      submittingRef.current = false;
-      setPin("");
-      setError(null);
-      setLoading(false);
-    }
+    if (!open) return;
+    pinRef.current = "";
+    submittingRef.current = false;
+    setPin("");
+    setError(null);
+    setLoading(false);
   }, [open]);
 
-  const press = (d: string) => {
+  const press = useCallback((digit: string) => {
     if (submittingRef.current) return;
 
-    if (d === "⌫") {
+    if (digit === "⌫") {
       const next = pinRef.current.slice(0, -1);
       pinRef.current = next;
       setPin(next);
       setError(null);
       return;
     }
-    if (!d || pinRef.current.length >= 6) return;
 
-    const next = pinRef.current + d;
+    if (!digit || pinRef.current.length >= 6) return;
+
+    const next = pinRef.current + digit;
     pinRef.current = next;
     setPin(next);
     setError(null);
 
     if (next.length !== 6) return;
 
-    // Prevent duplicate submissions from rapid taps.
+    // Lock synchronously so rapid taps cannot submit the same PIN twice.
     submittingRef.current = true;
     setLoading(true);
+
     void (async () => {
       try {
-        const ok = await onSubmit(next);
-        if (ok === false) setError(errorMessage ?? "Incorrect PIN");
+        const ok = await onSubmitRef.current(next);
+        if (ok === false) setError(errorMessageRef.current ?? "Incorrect PIN");
       } catch {
         setError("Something went wrong");
       } finally {
@@ -74,8 +81,10 @@ export function PinDialog({ open, title, description, onSubmit, onCancel, errorM
         setPin("");
       }
     })();
-  };
+  }, []);
 
+  // Attach the desktop keyboard listener once per open cycle. The stable press
+  // callback avoids tearing down and recreating it after every digit entered.
   useEffect(() => {
     if (!open || typeof window === "undefined" || window.matchMedia("(max-width: 768px)").matches) {
       return;
@@ -84,21 +93,21 @@ export function PinDialog({ open, title, description, onSubmit, onCancel, errorM
     const handleDesktopKeyDown = (event: KeyboardEvent) => {
       if (/^[0-9]$/.test(event.key)) {
         event.preventDefault();
-        void press(event.key);
+        press(event.key);
       } else if (event.key === "Backspace" || event.key === "Delete") {
         event.preventDefault();
-        void press("⌫");
+        press("⌫");
       }
     };
 
     window.addEventListener("keydown", handleDesktopKeyDown);
     return () => window.removeEventListener("keydown", handleDesktopKeyDown);
-  }, [open, loading, pin]);
+  }, [open, press]);
 
   return (
     <Dialog open={open} onOpenChange={() => {}}>
       <DialogContent
-        className="w-80 rounded-2xl bg-card"
+        className="w-80 rounded-2xl bg-card duration-150 will-change-transform"
         showClose={false}
         onInteractOutside={(e) => e.preventDefault()}
       >
@@ -109,13 +118,12 @@ export function PinDialog({ open, title, description, onSubmit, onCancel, errorM
           )}
         </DialogHeader>
 
-        {/* Dots */}
-        <div className="my-2 flex justify-center gap-3">
+        <div className="my-2 flex justify-center gap-3" aria-label={`${pin.length} of 6 PIN digits entered`}>
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
               className={cn(
-                "size-3 rounded-full border-2 transition-all duration-150",
+                "size-3 rounded-full border-2 transition-[background-color,border-color,transform] duration-100",
                 i < pin.length
                   ? "border-primary bg-primary scale-110"
                   : "border-muted-foreground/40",
@@ -124,32 +132,31 @@ export function PinDialog({ open, title, description, onSubmit, onCancel, errorM
           ))}
         </div>
 
-        {error && <p className="text-center text-xs text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-center text-xs text-destructive">{error}</p>}
 
-        {/* Numpad */}
         <div className="grid grid-cols-3 gap-2 px-2">
-          {digits.map((d, i) => (
+          {digits.map((digit, i) => (
             <button
               key={i}
-              onClick={() => press(d)}
-              disabled={loading || !d}
-              aria-label={d === "⌫" ? "Delete last digit" : d ? `Enter digit ${d}` : undefined}
+              onClick={() => press(digit)}
+              disabled={loading || !digit}
+              aria-label={digit === "⌫" ? "Delete last digit" : digit ? `Enter digit ${digit}` : undefined}
               type="button"
               className={cn(
-                "flex h-14 touch-manipulation select-none items-center justify-center rounded-xl text-lg font-medium transition-[transform,background-color,opacity] duration-100 active:scale-[0.94]",
-                d === ""
+                "flex h-14 touch-manipulation select-none items-center justify-center rounded-xl text-lg font-medium transition-[transform,background-color] duration-75 active:scale-[0.96] disabled:cursor-default",
+                digit === ""
                   ? "pointer-events-none opacity-0"
-                  : d === "⌫"
+                  : digit === "⌫"
                     ? "text-muted-foreground hover:bg-muted"
                     : "bg-muted hover:bg-muted/70 text-foreground",
               )}
             >
-              {loading && d === "⌫" ? (
+              {loading && digit === "⌫" ? (
                 <Loader2 className="size-4 animate-spin" />
-              ) : d === "⌫" ? (
+              ) : digit === "⌫" ? (
                 <Delete className="size-4" />
               ) : (
-                d
+                digit
               )}
             </button>
           ))}
