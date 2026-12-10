@@ -3,35 +3,18 @@ import { subscribeWithReconnect } from "@/lib/realtime-utils";
 import { PushNotifications, Token } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 
-// Use a tiny local WebAudio chirp instead of downloading a remote MP3 on every notification.
-// This keeps the app responsive, reduces external egress, and still gives a distinct alert.
+// Play the same short Gushu alert tone used by the native notification channel.
+// Browsers may block playback until the user has interacted with the page.
 export function playNotificationSound() {
   try {
-    const AudioCtxCtor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtxCtor) return;
-
-    const audioCtx = new AudioCtxCtor();
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-
-    oscillator.type = "triangle";
-    oscillator.frequency.value = 760;
-    gainNode.gain.value = 0.0001;
-
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-
-    const now = audioCtx.currentTime;
-    oscillator.start(now);
-    gainNode.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
-    oscillator.stop(now + 0.28);
-
-    oscillator.onended = () => {
-      void audioCtx.close().catch(() => {});
-    };
+    const audio = new Audio("/sounds/gushu_notification.mp3");
+    audio.preload = "auto";
+    audio.volume = 0.9;
+    void audio.play().catch(() => {
+      // Autoplay can be blocked by browser policy; never interrupt messaging.
+    });
   } catch {
-    // The browser may block audio in some cases. Silent failure is acceptable.
+    // Audio is optional; notification delivery must continue silently if unavailable.
   }
 }
 
@@ -117,7 +100,7 @@ let pushVisibilityCleanup: (() => void) | null = null;
 
 // Force one fresh native FCM token on the next app launch after this fix.
 // This removes stale device tokens that FCM has already marked UNREGISTERED.
-const PUSH_TOKEN_REGISTRATION_VERSION = "2026-12-10";
+const PUSH_TOKEN_REGISTRATION_VERSION = "2026-12-10-sound-v3";
 
 export function setActiveConversationId(conversationId: string | null) {
   activeConversationId = conversationId;
@@ -282,7 +265,7 @@ async function registerPushNotifications(userId: string) {
 
     if (Capacitor.getPlatform() === "android") {
       await PushNotifications.createChannel({
-        id: "gushu-message-v2",
+        id: "gushu-message-v3",
         name: "Gushu Messages",
         description: "Incoming Gushu messages and alerts",
         importance: 5,
