@@ -1203,7 +1203,7 @@ export function Composer({
           className="min-h-[40px] flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-sm focus-visible:ring-0 sm:py-2"
         />
 
-        <EmojiPickerWrapper setText={setComposerText} />
+        <EmojiPickerWrapper setText={setComposerText} inputRef={textareaRef} />
 
         {!hasText && (
           <div className="flex items-center gap-1 sm:gap-2">            <Button
@@ -1337,9 +1337,23 @@ export function Composer({
   );
 }
 
-function EmojiPickerWrapper({ setText }: { setText: (t: string | ((prev: string) => string)) => void }) {
+function EmojiPickerWrapper({
+  setText,
+  inputRef,
+}: {
+  setText: (t: string | ((prev: string) => string)) => void;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+}) {
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
+
+  const togglePicker = () => {
+    setOpen((current) => {
+      const next = !current;
+      if (next && isMobile) inputRef.current?.blur();
+      return next;
+    });
+  };
 
   const onEmoji = (d: any) => {
     setText((t) => t + d.emoji);
@@ -1347,11 +1361,17 @@ function EmojiPickerWrapper({ setText }: { setText: (t: string | ((prev: string)
   };
 
   const picker = (
-    <Suspense fallback={<div className="grid h-[350px] w-full place-items-center text-xs text-muted-foreground">Loading emoji…</div>}>
+    <Suspense
+      fallback={
+        <div className="grid h-full min-h-[280px] place-items-center text-xs text-muted-foreground">
+          <span className="animate-pulse">Preparing your emojis…</span>
+        </div>
+      }
+    >
       <LazyEmojiPicker
-        className="!border-none !shadow-none"
+        className="gushu-emoji-picker !border-0 !shadow-none"
         width="100%"
-        height={isMobile ? 350 : 400}
+        height="100%"
         theme={
           typeof document !== "undefined" &&
           document.documentElement.classList.contains("dark")
@@ -1359,39 +1379,71 @@ function EmojiPickerWrapper({ setText }: { setText: (t: string | ((prev: string)
             : "light"
         }
         onEmojiClick={onEmoji}
+        searchPlaceHolder="Search emoji"
+        skinTonesDisabled={false}
+        previewConfig={{ showPreview: false }}
       />
     </Suspense>
   );
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerTrigger asChild>
-          <Button type="button" size="icon" variant="ghost" className="size-8">
-            <Smile className="size-4" />
-          </Button>
-        </DrawerTrigger>
-        <DrawerContent className="p-0">
-          <DrawerHeader className="sr-only">
-            <DrawerTitle>Emoji Picker</DrawerTitle>
-          </DrawerHeader>
-          <div className="p-1 pb-4">
-            {picker}
+      <div className="relative shrink-0">
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          onClick={togglePicker}
+          aria-label={open ? "Close emoji picker" : "Open emoji picker"}
+          aria-expanded={open}
+          className={cn(
+            "size-8 rounded-xl transition-all duration-200 sm:size-10",
+            open
+              ? "bg-primary/12 text-primary hover:bg-primary/18"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          {open ? <X className="size-4" /> : <Smile className="size-4" />}
+        </Button>
+
+        <div
+          aria-hidden={!open}
+          className={cn(
+            "absolute bottom-full right-0 z-50 mb-3 w-[min( min(92vw, 390px), calc(100vw-1rem))] origin-bottom-right overflow-hidden rounded-2xl border border-border/70 bg-background/95 p-2 shadow-[0_18px_60px_rgba(0,0,0,0.24)] backdrop-blur-2xl transition-all duration-200 ease-out",
+            open
+              ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
+              : "pointer-events-none translate-y-2 scale-[0.98] opacity-0",
+          )}
+          style={{ height: "min(390px, 48dvh)", minHeight: "280px" }}
+        >
+          <div className="h-full overflow-hidden rounded-xl">
+            {open ? picker : null}
           </div>
-        </DrawerContent>
-      </Drawer>
+        </div>
+      </div>
     );
   }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" size="icon" variant="ghost" className="size-10">
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label="Open emoji picker"
+          className="size-10 rounded-xl text-muted-foreground transition-all duration-200 hover:bg-primary/10 hover:text-primary"
+        >
           <Smile className="size-4" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" className="w-auto border-none p-0 shadow-2xl">
-        {picker}
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={12}
+        className="w-[min(360px,calc(100vw-1rem))] overflow-hidden rounded-2xl border border-border/70 bg-background/95 p-2 shadow-[0_18px_60px_rgba(0,0,0,0.22)] backdrop-blur-2xl"
+      >
+        <div className="h-[390px] overflow-hidden rounded-xl">{picker}</div>
       </PopoverContent>
     </Popover>
   );
