@@ -58,6 +58,8 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const requestIdRef = useRef(0);
   const searchCacheRef = useRef(new Map<string, { results: R[]; savedAt: number }>());
+  // Cache only successfully verified codes in memory (never localStorage/sessionStorage).
+  const verifiedSecretCodeCacheRef = useRef(new Map<string, { conversationId: string; savedAt: number }>());
   const [profileOpen, setProfileOpen] = useState(false);
   const [fullProfile, setFullProfile] = useState<any>(null);
 
@@ -111,20 +113,47 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
       setLoading(false);
     }
 
+    // Secret-code lookup runs independently from people search. Previously the
+    // UI waited for BOTH requests, so a slow people-search response delayed a
+    // successful hidden-chat match even when code verification had finished.
+    let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+    if (rawTerm.length >= 4) {
+      const cachedCode = verifiedSecretCodeCacheRef.current.get(rawTerm);
+      if (cachedCode && Date.now() - cachedCode.savedAt < 5 * 60_000) {
+        setCodeMatch({ conversationId: cachedCode.conversationId });
+      } else {
+        hiddenTimer = setTimeout(() => {
+          void findHidden({ data: { code: rawTerm } })
+            .then((hidden) => {
+              if (requestId !== requestIdRef.current) return;
+              if (hidden?.found && hidden.conversationId) {
+                verifiedSecretCodeCacheRef.current.set(rawTerm, {
+                  conversationId: hidden.conversationId,
+                  savedAt: Date.now(),
+                });
+                if (verifiedSecretCodeCacheRef.current.size > 10) {
+                  const oldestKey = verifiedSecretCodeCacheRef.current.keys().next().value;
+                  if (oldestKey) verifiedSecretCodeCacheRef.current.delete(oldestKey);
+                }
+                setCodeMatch({ conversationId: hidden.conversationId });
+              } else {
+                setCodeMatch(null);
+              }
+            })
+            .catch(() => {
+              // Keep normal people search usable if hidden-code lookup fails.
+            });
+        }, 70);
+      }
+    }
+
     const timer = setTimeout(async () => {
       if (!cacheIsFresh && localMatches.length === 0) setLoading(true);
-      const searchPromise = cacheIsFresh
-        ? Promise.resolve(cached!.results)
-        : search({ data: { q: rawTerm } });
-      const hiddenPromise = rawTerm.length >= 4
-        ? findHidden({ data: { code: rawTerm } }).catch(() => null)
-        : Promise.resolve(null);
-
-      const [searchResult, hidden] = await Promise.allSettled([searchPromise, hiddenPromise]);
-      if (requestId !== requestIdRef.current) return;
-
-      if (searchResult.status === "fulfilled") {
-        const found = searchResult.value;
+      try {
+        const found = cacheIsFresh
+          ? cached!.results
+          : await search({ data: { q: rawTerm } });
+        if (requestId !== requestIdRef.current) return;
         setSearchError(false);
         const merged = [...found, ...localMatches];
         const unique = Array.from(new Map(merged.map((user) => [user.id, user])).values()).slice(0, 10);
@@ -134,18 +163,18 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
           const oldestKey = searchCacheRef.current.keys().next().value;
           if (oldestKey) searchCacheRef.current.delete(oldestKey);
         }
-      } else if (localMatches.length === 0) {
-        setSearchError(true);
+      } catch {
+        if (requestId !== requestIdRef.current) return;
+        if (localMatches.length === 0) setSearchError(true);
+      } finally {
+        if (requestId === requestIdRef.current) setLoading(false);
       }
-
-      if (hidden.status === "fulfilled" && hidden.value?.found && hidden.value.conversationId) {
-        setCodeMatch({ conversationId: hidden.value.conversationId });
-      }
-
-      setLoading(false);
     }, 160);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (hiddenTimer) clearTimeout(hiddenTimer);
+    };
   }, [q, search, findHidden, directory]);
 
   useEffect(() => {
