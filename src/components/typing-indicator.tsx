@@ -43,7 +43,7 @@ export function DraftBubble({ text }: { text: string }) {
 
   return (
     <div
-      className="flex items-end gap-2 py-1 animate-in fade-in duration-200"
+      className="flex items-end gap-2 py-1 animate-in fade-in duration-100"
       aria-label="Draft preview"
     >
       <div className="max-w-[75%] md:max-w-[70%]">
@@ -51,7 +51,7 @@ export function DraftBubble({ text }: { text: string }) {
           className={cn(
             "relative inline-block rounded-2xl rounded-tl-md px-4 py-2.5 text-sm leading-relaxed shadow-sm ring-1",
             "bg-muted text-foreground ring-border",
-            "opacity-50",
+            "transition-colors duration-100",
           )}
         >
           <p className="whitespace-pre-wrap break-all italic" style={{ overflowWrap: "anywhere" }}>

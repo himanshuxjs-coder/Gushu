@@ -432,8 +432,23 @@ export function Composer({
         onTypingChangeRef.current?.(false);
       });
 
-    subscribeWithReconnect(draftChannel);
+    // Keep the channel reference available before subscribing. The latest
+    // complete draft is replayed immediately after initial connect and every
+    // successful reconnect, so a dropped keystroke cannot leave a stale preview.
     draftChannelRef.current = draftChannel;
+    const publishLatestDraft = () => {
+      const latestText = latestDraftTextRef.current;
+      const seq = ++draftSequenceRef.current;
+      const hasText = latestText.length > 0;
+      void draftChannel.send({
+        type: "broadcast",
+        event: hasText ? "draft" : "draft-clear",
+        payload: hasText
+          ? { userId: meId, text: latestText, seq, sessionId: draftSessionIdRef.current }
+          : { userId: meId, seq, sessionId: draftSessionIdRef.current },
+      }).catch(() => {});
+    };
+    subscribeWithReconnect(draftChannel, publishLatestDraft, publishLatestDraft);
 
     return () => {
       if (draftChannelRef.current) {
@@ -535,8 +550,9 @@ export function Composer({
           : { userId: meId, seq, sessionId: draftSessionIdRef.current },
       }).catch(() => {});
 
-      // Repeat the newest complete value after a short quiet period. This
-      // repairs a dropped/throttled keystroke packet without delaying live input.
+      // Re-send only the newest full snapshot shortly after typing stops.
+      // This is a recovery packet, not a debounce: the first update above is
+      // sent on the same input event, with no timer in front of it.
       if (draftDebounceRef.current) clearTimeout(draftDebounceRef.current);
       draftDebounceRef.current = setTimeout(() => {
         draftDebounceRef.current = null;
@@ -552,7 +568,7 @@ export function Composer({
             ? { userId: meId, text: latestText, seq: latestSeq, sessionId: draftSessionIdRef.current }
             : { userId: meId, seq: latestSeq, sessionId: draftSessionIdRef.current },
         }).catch(() => {});
-      }, 120);
+      }, 90);
     },
     [draftPreviewEnabled, meId],
   );
