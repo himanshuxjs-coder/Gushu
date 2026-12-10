@@ -20,6 +20,12 @@ export const getConversationSettings = createServerFn({ method: "POST" })
         .maybeSingle(),
     ]);
 
+    // Do not interpret a failed settings read as a missing row. Inserting
+    // defaults after a transient/RLS read error could incorrectly recreate an
+    // unlocked state and mask the real privacy state.
+    if (settingsRes.error) throw new Error(settingsRes.error.message);
+    if (convRes.error) throw new Error(convRes.error.message);
+
     let row = settingsRes.data;
 
     if (!row) {
