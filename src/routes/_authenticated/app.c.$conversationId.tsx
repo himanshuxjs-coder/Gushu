@@ -1841,6 +1841,7 @@ function ChatPage() {
         settings={settings}
         onSettingsChange={handleSettingsChange}
         onUnlocked={() => setIsUnlocked(true)}
+        onLocked={() => { setIsUnlocked(false); setShowPinPrompt(true); }}
         isUnlocked={isUnlocked}
         isHiddenLocked={isHiddenLocked}
         loading={conv.isLoading && !conv.data}
