@@ -594,6 +594,7 @@ export function Composer({
     };
 
     clearDraft();
+    setKeyboardValue("");
     if (textareaRef.current) textareaRef.current.value = "";
     if (hasTextRef.current) {
       hasTextRef.current = false;
