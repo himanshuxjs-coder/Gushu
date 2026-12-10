@@ -14,7 +14,7 @@ import { PinDialog } from "@/components/pin-dialog";
 import { SecretCodeDialog } from "@/components/secret-code-dialog";
 import { DateSeparator, shouldShowSeparator } from "@/components/date-separator";
 import { expireMessage } from "@/lib/message-delete.functions";
-import { ArrowDown, Loader as Loader2, CircleAlert as AlertCircle, Lock, KeyRound } from "lucide-react";
+import { ArrowDown, Loader as Loader2, CircleAlert as AlertCircle, Lock, KeyRound, Image as ImageIcon, Video, FileText, UploadCloud } from "lucide-react";
 import { cn, mergeRealtimeMessage, mergeMessages } from "@/lib/utils";
 import { subscribeWithReconnect } from "@/lib/realtime-utils";
 import { useHiddenStore } from "@/lib/hidden-store";
@@ -53,6 +53,18 @@ const WALLPAPER_STYLE: Record<string, string> = {
 
 const MESSAGE_PAGE_SIZE = 100;
 const OLDER_MESSAGES_PAGE_SIZE = 70;
+
+type PendingMediaUpload = {
+  uploadId: string;
+  senderId: string;
+  fileName: string;
+  mime: string;
+  size: number;
+  path?: string;
+  progress: number;
+  action: "start" | "progress" | "complete";
+  updatedAt: number;
+};
 
 function withTimeout<T>(task: Promise<T>, timeoutMs: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -103,6 +115,8 @@ function ChatPage() {
   const isNearBottomRef = useRef(true);
   const [isTyping, setIsTyping] = useState(false);
   const [otherUserDraft, setOtherUserDraft] = useState<string | null>(null);
+  const [pendingUploads, setPendingUploads] = useState<Record<string, PendingMediaUpload>>({});
+  const pendingUploadTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [replyTarget, setReplyTarget] = useState<any | null>(null);
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -978,6 +992,59 @@ function ChatPage() {
 
     const ch = supabase
       .channel(`chat:${conversationId}`, { config: { broadcast: { self: true } } })
+      .on("broadcast", { event: "upload-state" }, ({ payload }) => {
+        const data = payload as PendingMediaUpload & { action: string };
+        if (!data?.uploadId || data.senderId === meId) return;
+
+        if (data.action === "cancelled" || data.action === "failed") {
+          const timer = pendingUploadTimersRef.current.get(data.uploadId);
+          if (timer) clearTimeout(timer);
+          pendingUploadTimersRef.current.delete(data.uploadId);
+          setPendingUploads((current) => {
+            const next = { ...current };
+            delete next[data.uploadId];
+            return next;
+          });
+          return;
+        }
+
+        if (data.action === "complete") {
+          const existing = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
+          if (data.path && existing.some((message) => message.media_path === data.path)) {
+            setPendingUploads((current) => {
+              const next = { ...current };
+              delete next[data.uploadId];
+              return next;
+            });
+            return;
+          }
+          setPendingUploads((current) => ({
+            ...current,
+            [data.uploadId]: { ...current[data.uploadId], ...data, progress: 100, action: "complete" },
+          }));
+          const previousTimer = pendingUploadTimersRef.current.get(data.uploadId);
+          if (previousTimer) clearTimeout(previousTimer);
+          const timer = setTimeout(() => {
+            setPendingUploads((current) => {
+              const next = { ...current };
+              delete next[data.uploadId];
+              return next;
+            });
+            pendingUploadTimersRef.current.delete(data.uploadId);
+          }, 12000);
+          pendingUploadTimersRef.current.set(data.uploadId, timer);
+          return;
+        }
+
+        setPendingUploads((current) => ({
+          ...current,
+          [data.uploadId]: {
+            ...current[data.uploadId],
+            ...data,
+            action: data.action === "start" ? "start" : "progress",
+          },
+        }));
+      })
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
@@ -1015,6 +1082,20 @@ function ChatPage() {
             if (current.some((item: any) => item.id === msg.id)) return current;
             return mergeRealtimeMessage(current, msg);
           });
+          if (msg.media_path) {
+            setPendingUploads((current) => {
+              const next = { ...current };
+              for (const [uploadId, pending] of Object.entries(current)) {
+                if (pending.path === msg.media_path) {
+                  delete next[uploadId];
+                  const timer = pendingUploadTimersRef.current.get(uploadId);
+                  if (timer) clearTimeout(timer);
+                  pendingUploadTimersRef.current.delete(uploadId);
+                }
+              }
+              return next;
+            });
+          }
 
           // Update conversation list preview + unread
           queryClient.setQueryData(["conversations"], (old: any) => {
@@ -1226,6 +1307,8 @@ function ChatPage() {
         supabase.removeChannel(profileChannel);
         profileChannel = null;
       }
+      pendingUploadTimersRef.current.forEach((timer) => clearTimeout(timer));
+      pendingUploadTimersRef.current.clear();
     };
   }, [conversationId, queryClient, meId, conv.data?.other?.id]);
 
@@ -1474,6 +1557,16 @@ function ChatPage() {
   const scrollToBottom = useCallback(() => {
     animateScrollToBottom();
   }, [animateScrollToBottom]);
+
+  const previousPendingUploadCountRef = useRef(0);
+  useEffect(() => {
+    const count = Object.keys(pendingUploads).length;
+    const previous = previousPendingUploadCountRef.current;
+    previousPendingUploadCountRef.current = count;
+    if (count > previous && isNearBottomRef.current && !userScrolledUpRef.current) {
+      requestAnimationFrame(() => animateScrollToBottom());
+    }
+  }, [pendingUploads, animateScrollToBottom]);
 
   const scrollToBottomOnFocus = useCallback(() => {
     const el = scrollRef.current;
@@ -2102,6 +2195,43 @@ function ChatPage() {
                 );
               });
             })()}
+            {Object.values(pendingUploads)
+              .filter((upload) => upload.senderId !== meId)
+              .sort((a, b) => a.updatedAt - b.updatedAt)
+              .map((upload) => {
+                const mediaKind = upload.mime.startsWith("image/") ? "image" : upload.mime.startsWith("video/") ? "video" : "file";
+                const MediaIcon = mediaKind === "image" ? ImageIcon : mediaKind === "video" ? Video : FileText;
+                const sizeLabel = upload.size >= 1024 * 1024
+                  ? (upload.size / (1024 * 1024)).toFixed(1) + " MB"
+                  : Math.max(1, Math.round(upload.size / 1024)) + " KB";
+                const senderName = conv.data?.other?.display_name ?? conv.data?.other?.username ?? "Contact";
+                return (
+                  <div key={upload.uploadId} className="flex w-full justify-start py-1 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="w-[min(82%,22rem)] rounded-2xl rounded-tl-md border border-violet-400/25 bg-violet-500/[0.07] px-3.5 py-3 shadow-[0_0_18px_rgba(168,85,247,0.10)] transition-all duration-300 ease-out">
+                      <div className="flex items-center gap-2.5">
+                        <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-400 ring-1 ring-violet-400/20">
+                          <MediaIcon className="size-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-foreground">{senderName} is uploading a {mediaKind}</p>
+                          <p className="truncate text-[11px] text-muted-foreground">{upload.fileName} · {sizeLabel}</p>
+                        </div>
+                        <span className="shrink-0 text-xs font-bold tabular-nums text-violet-400">{upload.progress}%</span>
+                      </div>
+                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-violet-500/15">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-violet-500 via-purple-400 to-fuchsia-300 shadow-[0_0_8px_rgba(192,132,252,0.95),0_0_16px_rgba(168,85,247,0.65)] transition-[width] duration-300 ease-out"
+                          style={{ width: upload.progress + "%" }}
+                        />
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-violet-300/80">
+                        <UploadCloud className="size-3" />
+                        <span>{upload.action === "complete" ? "Preparing media…" : "Uploading · updates live"}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             {otherUserDraft && draftPreviewEnabled && (
               <div className="relative z-10">
                 <DraftBubble text={otherUserDraft} />
