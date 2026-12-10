@@ -22,9 +22,11 @@ export const updatePresence = createServerFn({ method: "POST" })
 export const markPresenceInactive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    // last_seen_at is NOT NULL in the profiles table. Store the moment the
+    // user became inactive instead of writing null.
     const { error } = await context.supabase
       .from("profiles")
-      .update({ last_seen_at: null })
+      .update({ last_seen_at: new Date().toISOString() })
       .eq("id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
