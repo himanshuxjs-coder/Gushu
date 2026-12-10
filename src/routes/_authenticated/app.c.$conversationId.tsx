@@ -206,10 +206,15 @@ function ChatPage() {
         throw error;
       }
     },
-    staleTime: 60000,
+    staleTime: 0,
+    // Shared locks must reach the other participant even when Postgres Changes
+    // cannot deliver that participant's row because of row-level security.
+    // Poll only while this chat is open; React Query pauses in the background.
+    refetchInterval: 2000,
+    refetchIntervalInBackground: false,
     retry: 1,
     retryDelay: 500,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   });
 
   const settings = settingsQuery.data ?? null;
