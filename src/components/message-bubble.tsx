@@ -870,6 +870,8 @@ export const MessageBubble = memo(function MessageBubble({
 function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
   const sign = useServerFn(signedMediaUrl);
   const [url, setUrl] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [loadingOriginal, setLoadingOriginal] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -877,13 +879,26 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
   const lastTouch = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (!m.media_path) return;
+    if (!m.media_path || (m.message_type !== "image" && m.message_type !== "video")) return;
     let cancel = false;
-    sign({ data: { path: m.media_path } })
-      .then((r) => !cancel && setUrl(r.url))
+    sign({ data: { path: `${m.media_path}.thumb.webp` } })
+      .then((r) => !cancel && setPreviewUrl(r.url))
       .catch(() => {});
     return () => { cancel = true; };
-  }, [m.media_path, sign]);
+  }, [m.media_path, m.message_type, sign]);
+
+  const loadOriginal = async () => {
+    if (url || loadingOriginal || !m.media_path) return url;
+    setLoadingOriginal(true);
+    try {
+      const result = await sign({ data: { path: m.media_path } });
+      setUrl(result.url);
+      return result.url;
+    } catch {
+      toast.error("Couldn't load media. Please try again.");
+      return null;
+    } finally { setLoadingOriginal(false); }
+  };
 
   useEffect(() => {
     if (!viewerOpen) return;
@@ -902,11 +917,12 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
     setPan({ x: 0, y: 0 });
   };
 
-  const openViewer = (event?: React.MouseEvent) => {
+  const openViewer = async (event?: React.MouseEvent) => {
     event?.preventDefault();
     event?.stopPropagation();
     resetView();
     setViewerOpen(true);
+    await loadOriginal();
   };
 
   const touchDistance = (touches: TouchList) => {
@@ -952,20 +968,20 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
             className="group block w-full cursor-zoom-in text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
             aria-label="Open image"
           >
-            {url ? (
+            {previewUrl ? (
               <div className="relative">
-                <img src={url} alt={m.media_name ?? ""} className="max-h-80 w-full object-cover transition-transform duration-200 group-hover:scale-[1.01]" />
+                <img src={previewUrl} alt={m.media_name ?? "Image preview"} loading="lazy" decoding="async" className="max-h-80 w-full object-cover transition-transform duration-200 group-hover:scale-[1.01]" />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end bg-gradient-to-t from-black/40 to-transparent px-2 py-2 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
-                  Tap to zoom
+                  Tap to open original
                 </div>
               </div>
             ) : (
-              <div className="h-40 animate-pulse bg-muted-foreground/10" />
+              <div className="grid h-40 place-items-center bg-muted-foreground/10 text-xs text-muted-foreground">Image</div>
             )}
           </button>
         </div>
 
-        {viewerOpen && url && typeof document !== "undefined" && createPortal(
+        {viewerOpen && typeof document !== "undefined" && createPortal(
           <div
             className="fixed inset-0 z-[90] flex flex-col bg-black/95 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm"
             role="dialog"
@@ -999,13 +1015,11 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
                 setZoom((value) => Math.min(6, Math.max(1, value + (event.deltaY < 0 ? 0.25 : -0.25))));
               }}
             >
-              <img
-                src={url}
-                alt={m.media_name ?? ""}
-                draggable={false}
-                className="max-h-full max-w-full select-none object-contain"
-                style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`, transformOrigin: "center center" }}
-              />
+              {url ? (
+                <img src={url} alt={m.media_name ?? ""} draggable={false} className="max-h-full max-w-full select-none object-contain" style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`, transformOrigin: "center center" }} />
+              ) : (
+                <div className="text-sm text-white/70">{loadingOriginal ? "Loading original image…" : "Original image unavailable"}</div>
+              )}
             </div>
           </div>,
           document.body
@@ -1017,7 +1031,22 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
   if (m.message_type === "video") {
     return (
       <div className="mb-2 overflow-hidden rounded-xl ring-1 ring-black/10">
-        {url ? <video src={url} controls className="max-h-80 w-full" /> : <div className="h-40 animate-pulse bg-muted-foreground/10" />}
+        {url ? (
+          <video src={url} controls autoPlay className="max-h-80 w-full bg-black" />
+        ) : (
+          <button type="button" onClick={async (event) => { event.preventDefault(); event.stopPropagation(); await loadOriginal(); }} disabled={loadingOriginal} aria-label="Load and play video" className="group relative block min-h-40 w-full bg-black text-white">
+            {previewUrl ? (
+              <img src={previewUrl} alt={m.media_name ?? "Video preview"} loading="lazy" decoding="async" className="max-h-80 w-full object-cover opacity-90 transition-opacity group-hover:opacity-100" />
+            ) : (
+              <div className="grid h-40 place-items-center bg-muted-foreground/10 text-xs text-white/70">{loadingOriginal ? "Loading video…" : "Video"}</div>
+            )}
+            <span className="absolute inset-0 grid place-items-center">
+              <span className="grid size-14 place-items-center rounded-full bg-black/65 ring-1 ring-white/30 backdrop-blur-sm">
+                {loadingOriginal ? <RefreshCw className="size-6 animate-spin" /> : <Play className="ml-1 size-6 fill-current" />}
+              </span>
+            </span>
+          </button>
+        )}
       </div>
     );
   }
