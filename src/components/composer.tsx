@@ -245,7 +245,7 @@ export function Composer({
   }, [emitUploadState]);
 
   useEffect(() => {
-    const channel = supabase.channel("chat:" + conversationId, { config: { broadcast: { self: false } } });
+    const channel = supabase.channel("chat-upload:" + conversationId, { config: { broadcast: { self: false } } });
     uploadChannelRef.current = channel;
     subscribeWithReconnect(channel);
     return () => {
