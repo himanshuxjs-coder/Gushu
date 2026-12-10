@@ -63,6 +63,7 @@ interface ChatHeaderProps {
   settings: Settings | null;
   onSettingsChange: (s: Partial<Settings>) => void;
   onUnlocked: () => void;
+  onLocked: () => void;
   isUnlocked: boolean;
   isHiddenLocked?: boolean;
   loading?: boolean;
@@ -81,6 +82,7 @@ export function ChatHeader({
   settings,
   onSettingsChange,
   onUnlocked,
+  onLocked,
   isUnlocked,
   isHiddenLocked,
   loading,
@@ -312,6 +314,7 @@ export function ChatHeader({
     try {
       await lockBothFn({ data: { conversationId } });
       onSettingsChange({ is_locked: true });
+      onLocked();
       await queryClient.invalidateQueries({ queryKey: ["conv-settings", conversationId] });
       await queryClient.invalidateQueries({ queryKey: ["conversations"] });
       toast.success("Chat locked for both participants");
