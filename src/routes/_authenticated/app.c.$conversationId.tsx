@@ -983,13 +983,6 @@ function ChatPage() {
   // Realtime subscription — handles messages, settings, deletions, reactions, saves, profiles
   useEffect(() => {
     if (!conversationId) return;
-    if (realtimeRef.current) {
-      supabase.removeChannel(realtimeRef.current);
-      realtimeRef.current = null;
-    }
-
-    const otherId = conv.data?.other?.id;
-
     const ch = supabase
       .channel(`chat:${conversationId}`, { config: { broadcast: { self: true } } })
       .on("broadcast", { event: "upload-state" }, ({ payload }) => {
@@ -1268,49 +1261,49 @@ function ChatPage() {
     );
     realtimeRef.current = ch;
 
-    // Separate channel for profile updates (other user's online/last-seen)
-    let profileChannel: ReturnType<typeof supabase.channel> | null = null;
-    if (otherId) {
-      profileChannel = supabase
-        .channel(`profile:${otherId}`)
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${otherId}` },
-          (payload) => {
-            queryClient.setQueryData(["conversation", conversationId], (old: any) => {
-              if (!old) return old;
-              return { ...old, other: { ...old.other, ...(payload.new as any) } };
-            });
-            queryClient.setQueryData(["conversations"], (old: any) => {
-              if (!Array.isArray(old)) return old;
-              return old.map((conv: any) =>
-                conv.id === conversationId
-                  ? { ...conv, other: { ...conv.other, ...(payload.new as any) } }
-                  : conv,
-              );
-            });
-          },
-        );
-
-      subscribeWithReconnect(profileChannel);
-
-      // Presence/profile changes are delivered through Realtime; avoid a
-      // repeating profile query while the conversation remains open.
-    }
-
     return () => {
       if (realtimeRef.current) {
         supabase.removeChannel(realtimeRef.current);
         realtimeRef.current = null;
       }
-      if (profileChannel) {
-        supabase.removeChannel(profileChannel);
-        profileChannel = null;
-      }
       pendingUploadTimersRef.current.forEach((timer) => clearTimeout(timer));
       pendingUploadTimersRef.current.clear();
     };
-  }, [conversationId, queryClient, meId, conv.data?.other?.id]);
+  }, [conversationId, queryClient, meId]);
+
+  // Profile updates are independent from the message channel. Keeping this
+  // subscription separate prevents the chat channel from being torn down and
+  // recreated when the conversation's other-user profile finishes loading.
+  useEffect(() => {
+    const otherId = conv.data?.other?.id;
+    if (!otherId) return;
+
+    const profileChannel = supabase
+      .channel(`profile:${otherId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${otherId}` },
+        (payload) => {
+          queryClient.setQueryData(["conversation", conversationId], (old: any) => {
+            if (!old) return old;
+            return { ...old, other: { ...old.other, ...(payload.new as any) } };
+          });
+          queryClient.setQueryData(["conversations"], (old: any) => {
+            if (!Array.isArray(old)) return old;
+            return old.map((conv: any) =>
+              conv.id === conversationId
+                ? { ...conv, other: { ...conv.other, ...(payload.new as any) } }
+                : conv,
+            );
+          });
+        },
+      );
+
+    subscribeWithReconnect(profileChannel);
+    return () => {
+      void supabase.removeChannel(profileChannel);
+    };
+  }, [conversationId, conv.data?.other?.id, queryClient]);
 
   // Live Draft Preview: enabled for all authenticated users (no verified restriction)
   const otherUserId = conv.data?.other?.id;
