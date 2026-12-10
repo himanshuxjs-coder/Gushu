@@ -879,10 +879,17 @@ function MediaBlock({ m, mine }: { m: Message; mine: boolean }) {
   const lastTouch = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (!m.media_path || (m.message_type !== "image" && m.message_type !== "video")) return;
+    if (!m.media_path) return;
     let cancel = false;
-    sign({ data: { path: `${m.media_path}.thumb.webp` } })
-      .then((r) => !cancel && setPreviewUrl(r.url))
+    const path = m.message_type === "image" || m.message_type === "video"
+      ? `${m.media_path}.thumb.webp`
+      : m.media_path;
+    sign({ data: { path } })
+      .then((r) => {
+        if (cancel) return;
+        if (m.message_type === "image" || m.message_type === "video") setPreviewUrl(r.url);
+        else setUrl(r.url);
+      })
       .catch(() => {});
     return () => { cancel = true; };
   }, [m.media_path, m.message_type, sign]);
