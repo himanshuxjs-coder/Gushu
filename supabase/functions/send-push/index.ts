@@ -35,15 +35,16 @@ async function isRegisteredToken(token: string) {
   endpoint.searchParams.set("token", `eq.${token}`);
   endpoint.searchParams.set("limit", "1");
 
-  const response = await fetch(endpoint, {
-    headers: {
-      apikey: secretKey,
-      Authorization: `Bearer ${secretKey}`,
-    },
-  });
+  const headers: Record<string, string> = { apikey: secretKey };
+  // Legacy service-role keys are JWTs and need Authorization. New sb_secret
+  // API keys are gateway keys, so send them only in the apikey header.
+  if (secretKey.startsWith("eyJ")) headers.Authorization = `Bearer ${secretKey}`;
+
+  const response = await fetch(endpoint, { headers });
 
   if (!response.ok) {
-    throw new Error(`Could not validate registered device token (HTTP ${response.status})`);
+    const detail = await response.text();
+    throw new Error(`Could not validate registered device token (HTTP ${response.status}): ${detail}`);
   }
 
   const rows = await response.json();
@@ -55,14 +56,13 @@ async function removeUnregisteredToken(token: string) {
   const endpoint = new URL("/rest/v1/user_push_tokens", url);
   endpoint.searchParams.set("token", `eq.${token}`);
 
-  const response = await fetch(endpoint, {
-    method: "DELETE",
-    headers: {
-      apikey: secretKey,
-      Authorization: `Bearer ${secretKey}`,
-      Prefer: "return=minimal",
-    },
-  });
+  const headers: Record<string, string> = {
+    apikey: secretKey,
+    Prefer: "return=minimal",
+  };
+  if (secretKey.startsWith("eyJ")) headers.Authorization = `Bearer ${secretKey}`;
+
+  const response = await fetch(endpoint, { method: "DELETE", headers });
 
   if (!response.ok) {
     const detail = await response.text();
