@@ -40,7 +40,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const [open, setOpen] = useState(false);
-  const [codeMatch, setCodeMatch] = useState<{ conversationId: string } | null>(null);
+  const [codeMatch, setCodeMatch] = useState<{ conversationId: string; code: string; requiresRecheck: boolean } | null>(null);
   const [secretCodePrompt, setSecretCodePrompt] = useState<{ user: R; conversationId: string } | null>(null);
   const [secretCodeInput, setSecretCodeInput] = useState("");
   const [verifying, setVerifying] = useState(false);
@@ -120,7 +120,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
     if (rawTerm.length >= 4) {
       const cachedCode = verifiedSecretCodeCacheRef.current.get(rawTerm);
       if (cachedCode && Date.now() - cachedCode.savedAt < 5 * 60_000) {
-        setCodeMatch({ conversationId: cachedCode.conversationId });
+        setCodeMatch({ conversationId: cachedCode.conversationId, code: rawTerm, requiresRecheck: true });
       } else {
         hiddenTimer = setTimeout(() => {
           void findHidden({ data: { code: rawTerm } })
@@ -135,7 +135,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
                   const oldestKey = verifiedSecretCodeCacheRef.current.keys().next().value;
                   if (oldestKey) verifiedSecretCodeCacheRef.current.delete(oldestKey);
                 }
-                setCodeMatch({ conversationId: hidden.conversationId });
+                setCodeMatch({ conversationId: hidden.conversationId, code: rawTerm, requiresRecheck: false });
               } else {
                 setCodeMatch(null);
               }
@@ -264,12 +264,30 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
     }
   }
 
-  function openHiddenChat(conversationId: string) {
+  async function openHiddenChat(match: { conversationId: string; code: string; requiresRecheck: boolean }) {
+    // A cached match is only a fast UI hint. Re-verify against the server
+    // before granting access so changed/removed codes cannot use stale cache.
+    if (match.requiresRecheck) {
+      try {
+        const { valid } = await verifySecret({
+          data: { conversationId: match.conversationId, code: match.code },
+        });
+        if (!valid) {
+          verifiedSecretCodeCacheRef.current.delete(match.code);
+          setCodeMatch(null);
+          toast.error("Secret code has changed. Enter the current code.");
+          return;
+        }
+      } catch {
+        toast.error("Couldn't verify the secret code. Check your connection.");
+        return;
+      }
+    }
     setQ("");
     setOpen(false);
     setCodeMatch(null);
-    unlockHidden(conversationId);
-    navigate({ to: "/app/c/$conversationId", params: { conversationId } });
+    unlockHidden(match.conversationId);
+    navigate({ to: "/app/c/$conversationId", params: { conversationId: match.conversationId } });
     toast.success("Hidden chat unlocked");
   }
 
@@ -343,7 +361,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
             )}
             {codeMatch && (
               <button
-                onClick={() => openHiddenChat(codeMatch.conversationId)}
+                onClick={() => void openHiddenChat(codeMatch)}
                 className="interactive-row flex w-full items-center gap-3 rounded-xl bg-amber-500/10 p-2.5 text-left ring-1 ring-amber-500/30"
               >
                 <div className="flex size-8 items-center justify-center rounded-full bg-amber-500/20">
