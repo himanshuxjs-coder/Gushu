@@ -153,6 +153,7 @@ export function Composer({
   draftPreviewEnabled,
   onTypingChange,
   onDraftChange,
+  onUploadState,
 }: {
   conversationId: string;
   replyTo?: any | null;
@@ -165,6 +166,7 @@ export function Composer({
   draftPreviewEnabled?: boolean;
   onTypingChange?: (isTyping: boolean) => void;
   onDraftChange?: (text: string | null) => void;
+  onUploadState?: (payload: LiveUploadMeta & { action: "start" | "progress" | "complete" | "cancelled" | "failed"; updatedAt: number }) => void;
 }) {
   const { setTextWithoutRender, clear: clearDraft, loaded: draftLoaded, textRef } = useDraft(conversationId);
   const [hasText, setHasText] = useState(false);
@@ -173,7 +175,6 @@ export function Composer({
   const [cancelUploadDialogOpen, setCancelUploadDialogOpen] = useState(false);
   const uploadInProgressRef = useRef(false);
   const activeUploadRef = useRef<{ xhr: XMLHttpRequest | null; path: string | null; cancelled: boolean } | null>(null);
-  const uploadChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const liveUploadRef = useRef<LiveUploadMeta | null>(null);
   const lastUploadBroadcastRef = useRef({ at: 0, percent: -1 });
   const [emoji, setEmoji] = useState(false);
@@ -223,16 +224,11 @@ export function Composer({
 
   const emitUploadState = useCallback((action: "start" | "progress" | "complete" | "cancelled" | "failed", progress?: number) => {
     const meta = liveUploadRef.current;
-    const channel = uploadChannelRef.current;
-    if (!meta || !channel) return;
+    if (!meta) return;
     const nextProgress = typeof progress === "number" ? progress : meta.progress;
     meta.progress = nextProgress;
-    void channel.send({
-      type: "broadcast",
-      event: "upload-state",
-      payload: { ...meta, action, progress: nextProgress, updatedAt: Date.now() },
-    }).catch(() => {});
-  }, []);
+    onUploadState?.({ ...meta, action, progress: nextProgress, updatedAt: Date.now() });
+  }, [onUploadState]);
 
   const updateUploadProgress = useCallback((percent: number) => {
     setUploadProgress(percent);
@@ -243,16 +239,6 @@ export function Composer({
       emitUploadState("progress", percent);
     }
   }, [emitUploadState]);
-
-  useEffect(() => {
-    const channel = supabase.channel("chat-upload:" + conversationId, { config: { broadcast: { self: false } } });
-    uploadChannelRef.current = channel;
-    subscribeWithReconnect(channel);
-    return () => {
-      uploadChannelRef.current = null;
-      void supabase.removeChannel(channel);
-    };
-  }, [conversationId]);
 
   const refreshScheduledMessages = useCallback(async () => {
     try {
