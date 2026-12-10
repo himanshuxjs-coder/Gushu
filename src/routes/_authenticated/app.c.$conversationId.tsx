@@ -980,13 +980,18 @@ function ChatPage() {
     };
   }, [conversationId]);
 
-  // Receive live upload progress separately from persisted messages. The receiver
-  // gets a temporary timeline row; the actual media message replaces it after Storage
-  // finishes and the sender inserts the message record.
+  // Realtime subscription — handles messages, settings, deletions, reactions, saves, profiles
   useEffect(() => {
     if (!conversationId) return;
-    const channel = supabase
-      .channel("upload:" + conversationId, { config: { broadcast: { self: false } } })
+    if (realtimeRef.current) {
+      supabase.removeChannel(realtimeRef.current);
+      realtimeRef.current = null;
+    }
+
+    const otherId = conv.data?.other?.id;
+
+    const ch = supabase
+      .channel(`chat:${conversationId}`, { config: { broadcast: { self: true } } })
       .on("broadcast", { event: "upload-state" }, ({ payload }) => {
         const data = payload as PendingMediaUpload & { action: string };
         if (!data?.uploadId || data.senderId === meId) return;
@@ -1040,26 +1045,6 @@ function ChatPage() {
           },
         }));
       });
-    subscribeWithReconnect(channel);
-    return () => {
-      void supabase.removeChannel(channel);
-      pendingUploadTimersRef.current.forEach((timer) => clearTimeout(timer));
-      pendingUploadTimersRef.current.clear();
-    };
-  }, [conversationId, meId, queryClient]);
-
-  // Realtime subscription — handles messages, settings, deletions, reactions, saves, profiles
-  useEffect(() => {
-    if (!conversationId) return;
-    if (realtimeRef.current) {
-      supabase.removeChannel(realtimeRef.current);
-      realtimeRef.current = null;
-    }
-
-    const otherId = conv.data?.other?.id;
-
-    const ch = supabase
-      .channel(`chat:${conversationId}`, { config: { broadcast: { self: true } } })
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
