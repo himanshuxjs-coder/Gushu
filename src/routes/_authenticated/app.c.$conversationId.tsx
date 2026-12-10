@@ -106,6 +106,7 @@ function ChatPage() {
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [replyTarget, setReplyTarget] = useState<any | null>(null);
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const lastObservedLockAtRef = useRef<string | null>(null);
   const [isSecretUnlocked, setIsSecretUnlocked] = useState(false);
   const [showPinPrompt, setShowPinPrompt] = useState(false);
   const [showSecretPrompt, setShowSecretPrompt] = useState(false);
@@ -217,6 +218,22 @@ function ChatPage() {
 
   const settings = settingsQuery.data ?? null;
   const isVerified = currentUserVerified.data?.verified ?? false;
+
+  // A shared lock is a new security event even when this user had already
+  // unlocked the chat locally. Track the dedicated lock timestamp (not the
+  // general updated_at field, which also changes for themes and preferences).
+  useEffect(() => {
+    const lockAt = settings?.locked_at ?? null;
+    if (!lockAt) return;
+
+    const previousLockAt = lastObservedLockAtRef.current;
+    lastObservedLockAtRef.current = lockAt;
+
+    if (previousLockAt && previousLockAt !== lockAt && settings?.is_locked) {
+      setIsUnlocked(false);
+      setShowPinPrompt(true);
+    }
+  }, [settings?.locked_at, settings?.is_locked]);
 
   useEffect(() => {
     if (settings?.pin_hash && settings.pin_hash !== "device-locked") {
