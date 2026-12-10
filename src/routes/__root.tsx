@@ -44,6 +44,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const isChunkLoadError =
     /ChunkLoadError|dynamically imported module|importing a module script failed|loading css chunk|failed to fetch dynamically imported/i.test(errorText);
   const isTransientLoadError =
+    isChunkLoadError ||
     error instanceof TypeError ||
     /failed to fetch|network error|load failed|fetch failed|connection.*(?:reset|closed|lost)|request timed out|timeout/i.test(errorText);
 
@@ -64,31 +65,35 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     // open. Reload once for that specific failure instead of leaving the user
     // on the generic error page.
     const chunkReloadKey = "gushu:chunk-reload-at";
-    if (isChunkLoadError) {
-      const previousReload = Number(sessionStorage.getItem(chunkReloadKey) || 0);
-      if (!previousReload || Date.now() - previousReload > 120_000) {
-        sessionStorage.setItem(chunkReloadKey, String(Date.now()));
-        window.location.reload();
-        return;
-      }
-    }
-
-    // Transient Supabase/network failures should retry automatically, but
-    // cap retries to avoid an infinite render/request loop on a real outage.
     const retryKey = "gushu:transient-route-retries";
     let retryTimes: number[] = [];
+    let previousReload = 0;
     try {
+      if (isChunkLoadError) {
+        previousReload = Number(sessionStorage.getItem(chunkReloadKey) || 0);
+        if (!previousReload || Date.now() - previousReload > 120_000) {
+          sessionStorage.setItem(chunkReloadKey, String(Date.now()));
+          window.location.reload();
+          return;
+        }
+      }
+
       const stored = JSON.parse(sessionStorage.getItem(retryKey) || "[]");
       if (Array.isArray(stored)) retryTimes = stored.filter(
         (value): value is number => typeof value === "number" && Date.now() - value < 60_000,
       );
     } catch {
-      retryTimes = [];
+      // Storage can be unavailable; fall through to the visible retry screen.
+      return;
     }
     if (retryTimes.length >= 2) return;
 
     retryTimes.push(Date.now());
-    sessionStorage.setItem(retryKey, JSON.stringify(retryTimes));
+    try {
+      sessionStorage.setItem(retryKey, JSON.stringify(retryTimes));
+    } catch {
+      return;
+    }
     const timer = window.setTimeout(() => {
       void router.invalidate().catch(() => undefined).finally(reset);
     }, 650 * retryTimes.length);
