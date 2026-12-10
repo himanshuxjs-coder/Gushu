@@ -75,7 +75,6 @@ export function Composer({
   const [drag, setDrag] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const [keyboardValue, setKeyboardValue] = useState("");
   const [showVoice, setShowVoice] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [scheduledMessages, setScheduledMessages] = useState<ScheduledMessage[]>([]);
@@ -594,7 +593,7 @@ export function Composer({
     };
 
     clearDraft();
-    setKeyboardValue("");
+    window.dispatchEvent(new CustomEvent("gushu:keyboard-input", { detail: "" }));
     if (textareaRef.current) textareaRef.current.value = "";
     if (hasTextRef.current) {
       hasTextRef.current = false;
@@ -784,7 +783,6 @@ export function Composer({
     // Draft restoration is the only time the uncontrolled textarea needs its
     // value synchronized from React state; ordinary keystrokes stay DOM-local.
     if (textareaRef.current) textareaRef.current.value = textRef.current;
-    setKeyboardValue(textRef.current);
     const restoredHasText = Boolean(textRef.current.trim());
     hasTextRef.current = restoredHasText;
     setHasText(restoredHasText);
@@ -805,7 +803,7 @@ export function Composer({
         : valueOrUpdater;
       const boundedValue = nextValue.slice(0, MAX_MESSAGE_LENGTH);
       setTextWithoutRender(boundedValue);
-      if (keyboardOpen) setKeyboardValue(boundedValue);
+      if (keyboardOpen) window.dispatchEvent(new CustomEvent("gushu:keyboard-input", { detail: boundedValue }));
       if (textareaRef.current && textareaRef.current.value !== boundedValue) {
         textareaRef.current.value = boundedValue;
       }
@@ -1062,7 +1060,7 @@ export function Composer({
       </div>
 
       {isMobile && keyboardOpen && (
-        <GushuKeyboard value={keyboardValue} onKey={handleKeyboardKey} onClose={() => { setKeyboardOpen(false); textareaRef.current?.blur(); }} />
+        <GushuKeyboard value={textRef.current} onKey={handleKeyboardKey} onClose={() => { setKeyboardOpen(false); textareaRef.current?.blur(); }} />
       )}
 
       {scheduleOpen && (
