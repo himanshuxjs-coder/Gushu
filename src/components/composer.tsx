@@ -297,8 +297,7 @@ async function compressVideoForUpload(
         if (recorder.state !== "inactive") recorder.stop();
       };
       recorder.onstop = () => {
-        cleanupRecording();
-        if (failure) {
+        cleanupRecording();        if (failure) {
           reject(failure);
           return;
         }
@@ -597,8 +596,7 @@ export function Composer({
       .on("postgres_changes", { event: "*", schema: "public", table: "scheduled_messages", filter: `sender_id=eq.${meId}` }, () => {
         void refreshScheduledMessages();
       });
-    subscribeWithReconnect(scheduleChannel);
-    return () => {
+    subscribeWithReconnect(scheduleChannel);    return () => {
       void supabase.removeChannel(scheduleChannel);
     };
   }, [conversationId, meId, refreshScheduledMessages]);
@@ -897,8 +895,7 @@ export function Composer({
       activeUploadRef.current = { xhr: null, path: null, cancelled: false };
       setUploadProgress(0);
       liveUploadRef.current = { uploadId: crypto.randomUUID(), senderId: meId, fileName: name || "Attachment", mime: blob.type || "application/octet-stream", size: blob.size, progress: 0 };
-      lastUploadBroadcastRef.current = { at: 0, percent: -1 };
-      try {
+      lastUploadBroadcastRef.current = { at: 0, percent: -1 };      try {
         let attachmentFile = new File([blob], name || `attachment-${Date.now()}`, { type: blob.type || "application/octet-stream" });
         attachmentFile = await prepareMediaForUpload(
           attachmentFile,
@@ -910,7 +907,7 @@ export function Composer({
           throw new Error("File is still larger than 25 MB after compression");
         }
         const normalizedMime = attachmentFile.type || blob.type;
-        const mediaKind = kindForMime(normalizedMime);
+        const mediaKind = kind === "audio" ? "audio" : kindForMime(normalizedMime);
         const mediaName = attachmentFile.name || name;
         if (liveUploadRef.current) {
           liveUploadRef.current.fileName = mediaName;
@@ -1197,8 +1194,7 @@ export function Composer({
       if (!element) return;
       element.style.height = "auto";
       const maxHeight = 144;
-      element.style.height = `${Math.min(Math.max(element.scrollHeight, 40), maxHeight)}px`;
-      element.style.overflowY = element.scrollHeight > maxHeight ? "auto" : "hidden";
+      element.style.height = `${Math.min(Math.max(element.scrollHeight, 40), maxHeight)}px`;      element.style.overflowY = element.scrollHeight > maxHeight ? "auto" : "hidden";
     });
   }, []);
 
@@ -1497,8 +1493,7 @@ export function Composer({
                   upload.xhr?.abort();
                 }
                 setCancelUploadDialogOpen(false);
-              }}
-            >
+              }}            >
               Yes, cancel upload
             </AlertDialogAction>
           </AlertDialogFooter>
