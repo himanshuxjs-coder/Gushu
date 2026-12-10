@@ -41,33 +41,49 @@ function kindForMime(mime: string): "image" | "video" | "file" {
   return "file";
 }
 
-function uploadSignedMediaWithProgress(path: string, token: string, body: Blob, contentType: string, onProgress: (percent: number) => void): Promise<void> {
-  return new Promise(async (resolve, reject) => {
-    try {
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
-      const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "";
-      if (!supabaseUrl || !publishableKey) throw new Error("Supabase upload configuration is missing");
-      const { data: { session } } = await supabase.auth.getSession();
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", `${supabaseUrl}/storage/v1/object/upload/sign/chat-media/${path}?token=${encodeURIComponent(token)}`);
-      xhr.setRequestHeader("apikey", publishableKey);
-      xhr.setRequestHeader("Content-Type", contentType || "application/octet-stream");
-      xhr.setRequestHeader("x-upsert", "false");
-      if (session?.access_token) xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
-      };
-      xhr.onerror = () => reject(new Error("Network error while uploading media"));
-      xhr.onabort = () => reject(new Error("Media upload was cancelled"));
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) { onProgress(100); resolve(); return; }
-        let message = "Upload failed";
-        try { const response = JSON.parse(xhr.responseText); message = response.message || response.error || message; }
-        catch { if (xhr.statusText) message = xhr.statusText; }
-        reject(new Error(message));
-      };
-      xhr.send(body);
-    } catch (error) { reject(error); }
+async function uploadSignedMediaWithProgress(
+  path: string,
+  token: string,
+  body: Blob,
+  contentType: string,
+  onProgress: (percent: number) => void,
+): Promise<void> {
+  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\\/$/, "");
+  const publishableKey =
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    import.meta.env.VITE_SUPABASE_ANON_KEY ||
+    "";
+  if (!supabaseUrl || !publishableKey) throw new Error("Supabase upload configuration is missing");
+
+  const { data: { session } } = await supabase.auth.getSession();
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${supabaseUrl}/storage/v1/object/upload/sign/chat-media/${encodeURI(path)}?token=${encodeURIComponent(token)}`);
+    xhr.setRequestHeader("apikey", publishableKey);
+    xhr.setRequestHeader("Content-Type", contentType || "application/octet-stream");
+    xhr.setRequestHeader("x-upsert", "false");
+    if (session?.access_token) xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+    };
+    xhr.onerror = () => reject(new Error("Network error while uploading media"));
+    xhr.onabort = () => reject(new Error("Media upload was cancelled"));
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100);
+        resolve();
+        return;
+      }
+      let message = "Upload failed";
+      try {
+        const response = JSON.parse(xhr.responseText);
+        message = response.message || response.error || message;
+      } catch {
+        if (xhr.statusText) message = xhr.statusText;
+      }
+      reject(new Error(message));
+    };
+    xhr.send(body);
   });
 }
 
