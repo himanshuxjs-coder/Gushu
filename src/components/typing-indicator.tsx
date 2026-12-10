@@ -54,7 +54,7 @@ export function DraftBubble({ text }: { text: string }) {
             "transition-colors duration-100",
           )}
         >
-          <p className="whitespace-pre-wrap break-all italic" style={{ overflowWrap: "anywhere" }}>
+          <p className="whitespace-pre-wrap break-words italic [overflow-wrap:anywhere]">
             {text}
           </p>
           {/* Small pulsing dot to indicate it's a live draft */}
