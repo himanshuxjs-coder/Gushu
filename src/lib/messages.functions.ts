@@ -426,6 +426,7 @@ export const createMediaUpload = createServerFn({ method: "POST" })
           .int()
           .positive()
           .max(25 * 1024 * 1024),
+        thumbnail: z.boolean().optional(),
       })
       .parse(input),
   )
@@ -436,6 +437,14 @@ export const createMediaUpload = createServerFn({ method: "POST" })
       .from("chat-media")
       .createSignedUploadUrl(path);
     if (error) throw new Error(error.message);
+    if (data.thumbnail) {
+      const thumbnailPath = `${path}.thumb.webp`;
+      const { data: thumbnailSigned, error: thumbnailError } = await context.supabase.storage
+        .from("chat-media")
+        .createSignedUploadUrl(thumbnailPath);
+      if (thumbnailError) throw new Error(thumbnailError.message);
+      return { path, token: signed.token, thumbnailPath, thumbnailToken: thumbnailSigned.token };
+    }
     return { path, token: signed.token };
   });
 
