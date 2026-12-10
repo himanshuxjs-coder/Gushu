@@ -1040,12 +1040,11 @@ function ChatPage() {
           },
         }));
       });
-    channel.subscribe();
+    subscribeWithReconnect(channel);
     return () => {
       void supabase.removeChannel(channel);
       pendingUploadTimersRef.current.forEach((timer) => clearTimeout(timer));
       pendingUploadTimersRef.current.clear();
-      setPendingUploads({});
     };
   }, [conversationId, meId, queryClient]);
 
@@ -1571,6 +1570,16 @@ function ChatPage() {
   const scrollToBottom = useCallback(() => {
     animateScrollToBottom();
   }, [animateScrollToBottom]);
+
+  const previousPendingUploadCountRef = useRef(0);
+  useEffect(() => {
+    const count = Object.keys(pendingUploads).length;
+    const previous = previousPendingUploadCountRef.current;
+    previousPendingUploadCountRef.current = count;
+    if (count > previous && isNearBottomRef.current && !userScrolledUpRef.current) {
+      requestAnimationFrame(() => animateScrollToBottom());
+    }
+  }, [pendingUploads, animateScrollToBottom]);
 
   const scrollToBottomOnFocus = useCallback(() => {
     const el = scrollRef.current;
