@@ -133,6 +133,7 @@ export function Composer({
   const [hasText, setHasText] = useState(false);
   const hasTextRef = useRef(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadIndicatorExiting, setUploadIndicatorExiting] = useState(false);
   const [cancelUploadDialogOpen, setCancelUploadDialogOpen] = useState(false);
   const uploadInProgressRef = useRef(false);
   const activeUploadRef = useRef<{ xhr: XMLHttpRequest | null; path: string | null; cancelled: boolean } | null>(null);
@@ -549,6 +550,8 @@ export function Composer({
     uploadInProgressRef.current = true;
     activeUploadRef.current = { xhr: null, path: null, cancelled: false };
     setUploadProgress(0);
+    setUploadIndicatorExiting(false);
+    let uploadMessageSent = false;
     liveUploadRef.current = { uploadId: crypto.randomUUID(), senderId: meId, fileName: file.name || "Attachment", mime: file.type || "application/octet-stream", size: file.size, progress: 0 };
     lastUploadBroadcastRef.current = { at: 0, percent: -1 };
     let attachmentFile = file;
@@ -597,7 +600,6 @@ export function Composer({
       emitUploadState("start", 0);
       if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
       await uploadSignedMediaWithProgress(path, token, attachmentFile, updateUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
-      setUploadProgress(null);
       setCancelUploadDialogOpen(false);
       await send({
         data: {
@@ -611,6 +613,12 @@ export function Composer({
           },
         },
       });
+      uploadMessageSent = true;
+      setUploadIndicatorExiting(true);
+      window.setTimeout(() => {
+        setUploadProgress(null);
+        setUploadIndicatorExiting(false);
+      }, 260);
       emitUploadState("complete", 100);
     } catch (e: any) {
       const cancelled = Boolean(activeUploadRef.current?.cancelled);
@@ -628,7 +636,8 @@ export function Composer({
       activeUploadRef.current = null;
       liveUploadRef.current = null;
       uploadInProgressRef.current = false;
-      setUploadProgress(null);
+      if (!uploadMessageSent) setUploadProgress(null);
+      setUploadIndicatorExiting(false);
       setCancelUploadDialogOpen(false);
     }
   }
@@ -639,6 +648,8 @@ export function Composer({
       uploadInProgressRef.current = true;
       activeUploadRef.current = { xhr: null, path: null, cancelled: false };
       setUploadProgress(0);
+      setUploadIndicatorExiting(false);
+      let uploadMessageSent = false;
       liveUploadRef.current = { uploadId: crypto.randomUUID(), senderId: meId, fileName: name || "Attachment", mime: blob.type || "application/octet-stream", size: blob.size, progress: 0 };
       lastUploadBroadcastRef.current = { at: 0, percent: -1 };
       try {
@@ -650,9 +661,14 @@ export function Composer({
         emitUploadState("start", 0);
         if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
         await uploadSignedMediaWithProgress(path, token, blob, updateUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
-        setUploadProgress(null);
         setCancelUploadDialogOpen(false);
         await send({ data: { conversationId, media: { path, mime: blob.type, name, size: blob.size, kind } } });
+        uploadMessageSent = true;
+        setUploadIndicatorExiting(true);
+        window.setTimeout(() => {
+          setUploadProgress(null);
+          setUploadIndicatorExiting(false);
+        }, 260);
         emitUploadState("complete", 100);
         if (kind === "audio") setShowVoice(false);
         if (kind === "image" || kind === "video") setShowCamera(false);
@@ -672,7 +688,8 @@ export function Composer({
         activeUploadRef.current = null;
         liveUploadRef.current = null;
         uploadInProgressRef.current = false;
-        setUploadProgress(null);
+        if (!uploadMessageSent) setUploadProgress(null);
+        setUploadIndicatorExiting(false);
         setCancelUploadDialogOpen(false);
       }
     },
@@ -1107,7 +1124,7 @@ export function Composer({
           <button
             type="button"
             onClick={() => setCancelUploadDialogOpen(true)}
-            className="group relative grid size-10 shrink-0 animate-in place-items-center rounded-full bg-violet-500/10 p-[2px] shadow-[0_0_10px_rgba(168,85,247,0.45),0_0_22px_rgba(168,85,247,0.22)] ring-1 ring-violet-400/70 transition-all duration-200 hover:scale-105 hover:shadow-[0_0_14px_rgba(192,132,252,0.8),0_0_28px_rgba(168,85,247,0.4)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/70 fade-in zoom-in-90"
+            className={cn("group relative grid size-10 shrink-0 animate-in place-items-center rounded-full bg-violet-500/10 p-[2px] shadow-[0_0_10px_rgba(168,85,247,0.45),0_0_22px_rgba(168,85,247,0.22)] ring-1 ring-violet-400/70 transition-[opacity,transform,box-shadow] duration-300 ease-out hover:scale-105 hover:shadow-[0_0_14px_rgba(192,132,252,0.8),0_0_28px_rgba(168,85,247,0.4)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/70 fade-in zoom-in-90", uploadIndicatorExiting && "pointer-events-none scale-75 opacity-0 shadow-none ring-0")}
             aria-label={`Upload in progress, ${uploadProgress} percent. Click to cancel.`}
             title="Click to cancel upload"
           >
