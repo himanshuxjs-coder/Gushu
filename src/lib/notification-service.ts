@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import { subscribeWithReconnect } from "@/lib/realtime-utils";
-import { toast } from "sonner";
 import { PushNotifications, Token } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 
@@ -65,27 +64,19 @@ export async function showPrivacyNotification(
     body?: string;
   }
 ): Promise<Notification | null> {
-  // Suppress notifications whenever the user is on a chat route
+  // Never show a push-style alert while Gushu is open in the foreground.
+  // This applies globally, not just when the matching conversation is open.
+  if (typeof document !== "undefined" && document.visibilityState === "visible") {
+    return null;
+  }
+
+  // Suppress notifications whenever the user is on a chat route.
   if (shouldSuppressNotificationForConversation(conversationId)) {
     return null;
   }
 
-  // Always play sound for new messages
+  // Play sound only for notifications delivered while the app is in the background.
   playNotificationSound();
-
-  // If app is visible, show in-app toast instead of native notification
-  if (document.visibilityState === "visible") {
-    toast(options?.title ?? "Gushu", {
-      description: options?.body ?? "Knock Knock! 👀",
-      action: {
-        label: "Open Karo",
-        onClick: () => {
-          window.location.href = "/app";
-        },
-      },
-    });
-    return null;
-  }
 
   // Android/iOS FCM is responsible for background and killed-app delivery.
   // Do not create a second browser notification from the realtime subscription.
