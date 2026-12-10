@@ -18,6 +18,7 @@ import { useDraft } from "@/hooks/use-draft";
 import { subscribeWithReconnect } from "@/lib/realtime-utils";
 import { cancelScheduledMessage, createScheduledMessage, listScheduledMessages, updateScheduledMessage } from "@/lib/scheduling.functions";
 import { enqueueTextMessage, removePendingTextMessage } from "@/lib/local-chat-cache";
+import { GushuKeyboard, rememberKeyboardWords } from "./gushu-keyboard";
 
 const LazyEmojiPicker = lazy(async () => {
   const mod = await import("emoji-picker-react");
@@ -73,6 +74,7 @@ export function Composer({
   const [emoji, setEmoji] = useState(false);
   const [drag, setDrag] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [showVoice, setShowVoice] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [scheduledMessages, setScheduledMessages] = useState<ScheduledMessage[]>([]);
@@ -536,6 +538,7 @@ export function Composer({
   async function submit() {
     const content = textRef.current.trim();
     if (!content || busy) return;
+    rememberKeyboardWords(content);
 
     if (content.length > MAX_MESSAGE_LENGTH) {
       toast.error("Message cannot exceed 4000 characters.");
@@ -824,6 +827,30 @@ export function Composer({
     [setComposerText],
   );
 
+
+  const handleKeyboardKey = useCallback((key: string) => {
+    if (key === "ENTER") { void submit(); return; }
+    const element = textareaRef.current;
+    if (!element) return;
+    const start = element.selectionStart ?? element.value.length;
+    const end = element.selectionEnd ?? start;
+    const current = textRef.current;
+    let next = current;
+    let cursor = start;
+    if (key === "BACKSPACE") {
+      if (start !== end) { next = current.slice(0, start) + current.slice(end); cursor = start; }
+      else if (start > 0) { next = current.slice(0, start - 1) + current.slice(end); cursor = start - 1; }
+    } else {
+      next = current.slice(0, start) + key + current.slice(end);
+      cursor = start + key.length;
+    }
+    handleTextChange(next);
+    requestAnimationFrame(() => {
+      element.focus({ preventScroll: true });
+      element.setSelectionRange(cursor, cursor);
+    });
+  }, [textRef, handleTextChange]);
+
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== "Enter") return;
     if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -953,16 +980,18 @@ export function Composer({
         />
         <Textarea
           ref={textareaRef}
+          inputMode={isMobile ? "none" : undefined}
           defaultValue=""
           onChange={(e) => handleTextChange(e.target.value)}
           onFocus={() => {
             setIsFocused(true);
+            if (isMobile) setKeyboardOpen(true);
             onFocus?.();
           }}
           onBlur={() => {
             if (submittingRef.current > 0) return;
             setIsFocused(false);
-            onBlur?.();
+            if (!keyboardOpen) onBlur?.();
             if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
             clearTypingStatus({ data: { conversationId } }).catch(() => {});
             clearDraftBroadcast();
@@ -1027,6 +1056,10 @@ export function Composer({
           </Button>
         )}
       </div>
+
+      {isMobile && keyboardOpen && (
+        <GushuKeyboard value={textRef.current} onKey={handleKeyboardKey} onClose={() => { setKeyboardOpen(false); textareaRef.current?.blur(); }} />
+      )}
 
       {scheduleOpen && (
         <div className="absolute inset-x-2 bottom-full z-50 mb-2 origin-bottom animate-in fade-in zoom-in-95 duration-200 sm:inset-x-6">
