@@ -123,7 +123,7 @@ function AuthenticatedLayout() {
       if (document.visibilityState === "visible") {
         beat();
       } else {
-        void markPresenceInactiveFn({ data: undefined });
+        void markPresenceInactiveFn({ data: undefined }).catch(() => {});
       }
     };
     const onFocus = () => beat();
