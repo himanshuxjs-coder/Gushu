@@ -95,11 +95,8 @@ export async function showPrivacyNotification(
       renotify: true,
     } as any);
 
-    notification.onclick = () => {
-      window.focus();
-      notification.close();
-      window.location.href = "/app";
-    };
+    // Intentionally do not attach a click handler: tapping a notification
+    // must not focus, navigate, or otherwise change the app state.
 
     return notification;
   } catch (err) {
@@ -347,16 +344,9 @@ async function registerPushNotifications(userId: string) {
         }
       });
 
-      await PushNotifications.addListener("pushNotificationActionPerformed", (notification) => {
-        console.log("Push notification action performed", notification.actionId, notification.notification);
-        const conversationId =
-          (notification.notification?.data as Record<string, string | undefined> | undefined)?.conversation_id ??
-          (notification.data as Record<string, string | undefined> | undefined)?.conversation_id;
-        if (conversationId) {
-          window.location.href = `/app/c/${conversationId}`;
-          return;
-        }
-        window.location.href = "/app";
+      // Notification taps must never navigate or change the current screen.
+      await PushNotifications.addListener("pushNotificationActionPerformed", () => {
+        console.log("[Push] Notification tap ignored by design");
       });
 
       pushListenersRegistered = true;
