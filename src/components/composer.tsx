@@ -1409,14 +1409,32 @@ function EmojiPickerWrapper({
         <div
           aria-hidden={!open}
           className={cn(
-            "absolute bottom-full right-0 z-50 mb-3 w-[min( min(92vw, 390px), calc(100vw-1rem))] origin-bottom-right overflow-hidden rounded-2xl border border-border/70 bg-background/95 p-2 shadow-[0_18px_60px_rgba(0,0,0,0.24)] backdrop-blur-2xl transition-all duration-200 ease-out",
+            "fixed inset-x-2 z-[100] overflow-hidden rounded-2xl border border-border/70 bg-background/95 p-2 shadow-[0_18px_60px_rgba(0,0,0,0.28)] backdrop-blur-2xl transition-all duration-200 ease-out sm:hidden",
             open
               ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
-              : "pointer-events-none translate-y-2 scale-[0.98] opacity-0",
+              : "pointer-events-none translate-y-3 scale-[0.99] opacity-0",
           )}
-          style={{ height: "min(390px, 48dvh)", minHeight: "280px" }}
+          style={{
+            bottom: "calc(env(safe-area-inset-bottom, 0px) + 4.75rem)",
+            height: "min( min(430px, 48dvh), calc(100dvh - 8rem))",
+            minHeight: "260px",
+          }}
         >
-          <div className="h-full overflow-hidden rounded-xl">
+          <div className="mb-2 flex h-9 items-center justify-between px-1">
+            <div>
+              <p className="text-xs font-semibold tracking-wide text-foreground">EMOJI</p>
+              <p className="text-[10px] text-muted-foreground">Find the perfect reaction</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close emoji picker"
+              className="grid size-8 place-items-center rounded-xl border border-border/70 bg-muted/70 text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground active:scale-95"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+          <div className="h-[calc(100%-2.75rem)] overflow-hidden rounded-xl">
             {open ? picker : null}
           </div>
         </div>
