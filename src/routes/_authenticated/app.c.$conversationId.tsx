@@ -1044,7 +1044,7 @@ function ChatPage() {
             action: data.action === "start" ? "start" : "progress",
           },
         }));
-      });
+      })
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
@@ -1307,6 +1307,8 @@ function ChatPage() {
         supabase.removeChannel(profileChannel);
         profileChannel = null;
       }
+      pendingUploadTimersRef.current.forEach((timer) => clearTimeout(timer));
+      pendingUploadTimersRef.current.clear();
     };
   }, [conversationId, queryClient, meId, conv.data?.other?.id]);
 
