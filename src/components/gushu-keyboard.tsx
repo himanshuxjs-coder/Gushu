@@ -28,10 +28,17 @@ export function GushuKeyboard({
   onClose: () => void;
 }) {
   const [words, setWords] = useState<WordMap>({});
+  const [typedValue, setTypedValue] = useState(value);
   const [tab, setTab] = useState<"abc" | "emoji" | "clipboard">("abc");
   const [clips, setClips] = useState<string[]>([]);
   const [shift, setShift] = useState(false);
   const [pasteBusy, setPasteBusy] = useState(false);
+
+  useEffect(() => {
+    const syncValue = (event: Event) => setTypedValue((event as CustomEvent<string>).detail ?? "");
+    window.addEventListener("gushu:keyboard-input", syncValue);
+    return () => window.removeEventListener("gushu:keyboard-input", syncValue);
+  }, []);
 
   useEffect(() => {
     try {
@@ -40,7 +47,7 @@ export function GushuKeyboard({
     } catch { setWords({}); setClips([]); }
   }, []);
 
-  const currentWord = value.match(/[\p{L}\p{N}']+$/u)?.[0]?.toLocaleLowerCase() ?? "";
+  const currentWord = typedValue.match(/[\p{L}\p{N}']+$/u)?.[0]?.toLocaleLowerCase() ?? "";
   const suggestions = useMemo(() => {
     if (!currentWord) return [];
     return Object.entries(words)
@@ -73,6 +80,7 @@ export function GushuKeyboard({
 
   return (
     <section
+      onPointerDown={(event) => { if ((event.target as HTMLElement).closest("button")) event.preventDefault(); }}
       className="gushu-keyboard mx-auto mt-2 w-full max-w-4xl overflow-hidden rounded-[22px] border border-border/70 bg-card/95 p-2.5 shadow-[0_-12px_42px_rgba(0,0,0,0.16)] backdrop-blur-2xl animate-in slide-in-from-bottom-3 fade-in duration-150"
       aria-label="Gushu custom keyboard"
     >
