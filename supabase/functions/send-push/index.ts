@@ -184,7 +184,7 @@ Deno.serve(async (req) => {
               priority: "HIGH",
               notification: {
                 // Must match the channel created by Capacitor on Android.
-                channel_id: "gushu-message-v2",
+                channel_id: "gushu-message-v3",
                 sound: "gushu_notification",
                 default_vibrate_timings: true,
               },
