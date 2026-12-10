@@ -388,7 +388,12 @@ function ChatPage() {
           }
         } while (true);
 
-        const merged = mergeMessages(previous, incoming);
+        // A message can be sent optimistically while this fetch is in flight.
+        // Merge against the latest cache (not the snapshot captured when the
+        // request started), otherwise this response can erase that new message
+        // and make it appear only after the send request finishes.
+        const latestCached = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? previous;
+        const merged = mergeMessages(latestCached, incoming);
         if (!isIncremental) {
           queryClient.setQueryData(["messages-pagination", conversationId], {
             hasMoreOlder: page.hasMoreOlder,
