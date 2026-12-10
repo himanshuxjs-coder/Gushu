@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useRef, useState, useEffect, useCallback, Suspense } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Send, Smile, Keyboard, Delete, Loader as Loader2, X, Mic, Camera, CalendarClock, ChevronUp, Pencil, Trash2 } from "lucide-react";
@@ -19,13 +19,7 @@ import { useDraft } from "@/hooks/use-draft";
 import { subscribeWithReconnect } from "@/lib/realtime-utils";
 import { cancelScheduledMessage, createScheduledMessage, listScheduledMessages, updateScheduledMessage } from "@/lib/scheduling.functions";
 import { enqueueTextMessage, removePendingTextMessage } from "@/lib/local-chat-cache";
-
-const LazyEmojiPicker = lazy(async () => {
-  const mod = await import("emoji-picker-react");
-  return {
-    default: (props: any) => <mod.default {...props} />,
-  };
-});
+import { LazyEmojiPicker } from "@/lib/lazy-emoji-picker";
 
 const MAX_MESSAGE_LENGTH = 4000;
 
