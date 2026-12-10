@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Send, Smile, Loader as Loader2, X, Mic, Camera, CalendarClock, ChevronUp, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Drawer, DrawerContent, DrawerTrigger, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -47,6 +48,8 @@ async function uploadSignedMediaWithProgress(
   body: Blob,
   contentType: string,
   onProgress: (percent: number) => void,
+  onXhr: (xhr: XMLHttpRequest) => void,
+  isCancelled: () => boolean,
 ): Promise<void> {
   const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\\/$/, "");
   const publishableKey =
@@ -58,6 +61,7 @@ async function uploadSignedMediaWithProgress(
   const { data: { session } } = await supabase.auth.getSession();
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    onXhr(xhr);
     xhr.open("POST", `${supabaseUrl}/storage/v1/object/upload/sign/chat-media/${encodeURI(path)}?token=${encodeURIComponent(token)}`);
     xhr.setRequestHeader("apikey", publishableKey);
     xhr.setRequestHeader("Content-Type", contentType || "application/octet-stream");
@@ -83,6 +87,7 @@ async function uploadSignedMediaWithProgress(
       }
       reject(new Error(message));
     };
+    if (isCancelled()) { xhr.abort(); return; }
     xhr.send(body);
   });
 }
@@ -116,7 +121,9 @@ export function Composer({
   const [hasText, setHasText] = useState(false);
   const hasTextRef = useRef(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [cancelUploadDialogOpen, setCancelUploadDialogOpen] = useState(false);
   const uploadInProgressRef = useRef(false);
+  const activeUploadRef = useRef<{ xhr: XMLHttpRequest | null; path: string | null; cancelled: boolean } | null>(null);
   const [emoji, setEmoji] = useState(false);
   const [drag, setDrag] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -491,6 +498,7 @@ export function Composer({
     }
 
     uploadInProgressRef.current = true;
+    activeUploadRef.current = { xhr: null, path: null, cancelled: false };
     setUploadProgress(0);
     let attachmentFile = file;
     const mime = file.type || "application/octet-stream";
@@ -528,7 +536,9 @@ export function Composer({
           size: attachmentFile.size,
         },
       });
-      await uploadSignedMediaWithProgress(path, token, attachmentFile, normalizedMime, setUploadProgress);
+      activeUploadRef.current!.path = path;
+      if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
+      await uploadSignedMediaWithProgress(path, token, attachmentFile, normalizedMime, setUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
       await send({
         data: {
           conversationId,
@@ -542,10 +552,18 @@ export function Composer({
         },
       });
     } catch (e: any) {
-      toast.error(e?.message ?? "Upload failed");
+      const cancelled = Boolean(activeUploadRef.current?.cancelled);
+      if (cancelled && activeUploadRef.current?.path) {
+        const { error } = await supabase.storage.from("chat-media").remove([activeUploadRef.current.path]);
+        if (error) toast.error("Upload cancelled, but temporary media cleanup failed. Please retry cleanup.");
+      } else if (!cancelled) {
+        toast.error(e?.message ?? "Upload failed");
+      }
     } finally {
+      activeUploadRef.current = null;
       uploadInProgressRef.current = false;
       setUploadProgress(null);
+      setCancelUploadDialogOpen(false);
     }
   }
 
@@ -553,20 +571,31 @@ export function Composer({
     async (blob: Blob, kind: "image" | "audio" | "video", name: string) => {
       if (uploadInProgressRef.current) return;
       uploadInProgressRef.current = true;
+      activeUploadRef.current = { xhr: null, path: null, cancelled: false };
       setUploadProgress(0);
       try {
         const { path, token } = await createUpload({
           data: { conversationId, name, mime: blob.type, size: blob.size },
         });
-        await uploadSignedMediaWithProgress(path, token, blob, blob.type, setUploadProgress);
+        activeUploadRef.current!.path = path;
+        if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
+        await uploadSignedMediaWithProgress(path, token, blob, blob.type, setUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
         await send({ data: { conversationId, media: { path, mime: blob.type, name, size: blob.size, kind } } });
         if (kind === "audio") setShowVoice(false);
         if (kind === "image" || kind === "video") setShowCamera(false);
       } catch (e: any) {
-        toast.error(e?.message ?? "Upload failed");
+        const cancelled = Boolean(activeUploadRef.current?.cancelled);
+        if (cancelled && activeUploadRef.current?.path) {
+          const { error } = await supabase.storage.from("chat-media").remove([activeUploadRef.current.path]);
+          if (error) toast.error("Upload cancelled, but temporary media cleanup failed. Please retry cleanup.");
+        } else if (!cancelled) {
+          toast.error(e?.message ?? "Upload failed");
+        }
       } finally {
+        activeUploadRef.current = null;
         uploadInProgressRef.current = false;
         setUploadProgress(null);
+        setCancelUploadDialogOpen(false);
       }
     },
     [conversationId, createUpload, send],
@@ -997,11 +1026,21 @@ export function Composer({
           }}
         />
         {uploadProgress !== null && (
-          <div className="flex size-9 shrink-0 animate-in items-center justify-center rounded-full bg-muted/70 p-0.5 fade-in zoom-in-90 duration-150" role="status" aria-label={`Uploading media: ${uploadProgress}%`} aria-live="polite" title={`Uploading media: ${uploadProgress}%`}>
-            <div className="grid size-full place-items-center rounded-full" style={{ background: `conic-gradient(hsl(var(--primary)) ${uploadProgress}%, hsl(var(--muted)) ${uploadProgress}% 100%)` }}>
-              <div className="grid size-[26px] place-items-center rounded-full bg-background text-[9px] font-semibold tabular-nums text-foreground">{uploadProgress}%</div>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setCancelUploadDialogOpen(true)}
+            className="group relative grid size-10 shrink-0 animate-in place-items-center rounded-full bg-gradient-to-br from-primary/15 via-primary/10 to-muted p-[2px] shadow-[0_2px_12px_hsl(var(--primary)/0.12)] ring-1 ring-primary/20 transition-all duration-200 hover:scale-105 hover:shadow-[0_4px_18px_hsl(var(--primary)/0.22)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 fade-in zoom-in-90"
+            aria-label={`Upload in progress, ${uploadProgress} percent. Click to cancel.`}
+            title="Click to cancel upload"
+          >
+            <span className="absolute inset-0 rounded-full" style={{ background: `conic-gradient(hsl(var(--primary)) ${uploadProgress}%, hsl(var(--muted)) ${uploadProgress}% 100%)` }} />
+            <span className="relative grid size-full place-items-center rounded-full bg-background/95 backdrop-blur-sm">
+              <span className="text-[10px] font-bold tabular-nums tracking-tight text-foreground">{uploadProgress}%</span>
+              <span className="absolute -right-0.5 -top-0.5 grid size-3.5 place-items-center rounded-full border border-background bg-primary text-primary-foreground shadow-sm transition-transform group-hover:scale-110">
+                <X className="size-2.5" />
+              </span>
+            </span>
+          </button>
         )}
         <Textarea
           ref={textareaRef}
@@ -1079,6 +1118,33 @@ export function Composer({
           </Button>
         )}
       </div>
+
+      <AlertDialog open={cancelUploadDialogOpen} onOpenChange={setCancelUploadDialogOpen}>
+        <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel media upload?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to cancel this upload? The uploaded media will be removed and won't be sent.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep uploading</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const upload = activeUploadRef.current;
+                if (upload) {
+                  upload.cancelled = true;
+                  upload.xhr?.abort();
+                }
+                setCancelUploadDialogOpen(false);
+              }}
+            >
+              Yes, cancel upload
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {scheduleOpen && (
         <div className="absolute inset-x-2 bottom-full z-50 mb-2 origin-bottom animate-in fade-in zoom-in-95 duration-200 sm:inset-x-6">
