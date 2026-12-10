@@ -104,6 +104,49 @@ async function uploadSignedMediaWithProgress(
   });
 }
 
+async function createMediaThumbnail(file: Blob, kind: "image" | "video"): Promise<Blob | null> {
+  const canvas = document.createElement("canvas");
+  const maxSide = 480;
+  const toWebp = () => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.72));
+  if (kind === "image") {
+    let bitmap: ImageBitmap | null = null;
+    try {
+      bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return await toWebp();
+    } catch { return null; } finally { bitmap?.close(); }
+  }
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.preload = "metadata"; video.muted = true; video.playsInline = true;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error("Video thumbnail timed out")), 10000);
+      video.onloadedmetadata = () => {
+        try { video.currentTime = Number.isFinite(video.duration) && video.duration > 0 ? Math.min(1, video.duration / 2) : 0; }
+        catch { clearTimeout(timeout); reject(new Error("Unable to seek video")); }
+      };
+      video.onseeked = () => { clearTimeout(timeout); resolve(); };
+      video.onerror = () => { clearTimeout(timeout); reject(new Error("Unable to decode video")); };
+      video.src = objectUrl; video.load();
+    });
+    if (!video.videoWidth || !video.videoHeight) return null;
+    const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return await toWebp();
+  } catch { return null; }
+  finally { video.pause(); video.removeAttribute("src"); video.load(); URL.revokeObjectURL(objectUrl); }
+}
+
 export function Composer({
   conversationId,
   replyTo,
@@ -579,13 +622,10 @@ export function Composer({
 
     try {
       const normalizedMime = attachmentFile.type || "application/octet-stream";
-      const { path, token } = await createUpload({
-        data: {
-          conversationId,
-          name: attachmentFile.name || `attachment-${Date.now()}`,
-          mime: normalizedMime,
-          size: attachmentFile.size,
-        },
+      const mediaKind = kindForMime(normalizedMime);
+      const thumbnail = mediaKind === "image" || mediaKind === "video" ? await createMediaThumbnail(attachmentFile, mediaKind) : null;
+      const { path, token, thumbnailPath, thumbnailToken } = await createUpload({
+        data: { conversationId, name: attachmentFile.name || `attachment-${Date.now()}`, mime: normalizedMime, size: attachmentFile.size, thumbnail: Boolean(thumbnail) },
       });
       activeUploadRef.current!.path = path;
       if (liveUploadRef.current) {
@@ -595,6 +635,11 @@ export function Composer({
         liveUploadRef.current.size = attachmentFile.size;
       }
       emitUploadState("start", 0);
+      if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
+      if (thumbnail && thumbnailPath && thumbnailToken) {
+        try { await uploadSignedMediaWithProgress(thumbnailPath, thumbnailToken, thumbnail, () => {}, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled)); }
+        catch (thumbnailError) { if (activeUploadRef.current?.cancelled) throw thumbnailError; console.warn("Thumbnail upload failed; sending original media.", thumbnailError); }
+      }
       if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
       await uploadSignedMediaWithProgress(path, token, attachmentFile, updateUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
       setUploadProgress(null);
@@ -642,12 +687,18 @@ export function Composer({
       liveUploadRef.current = { uploadId: crypto.randomUUID(), senderId: meId, fileName: name || "Attachment", mime: blob.type || "application/octet-stream", size: blob.size, progress: 0 };
       lastUploadBroadcastRef.current = { at: 0, percent: -1 };
       try {
-        const { path, token } = await createUpload({
-          data: { conversationId, name, mime: blob.type, size: blob.size },
+        const mediaThumbnail = kind === "image" || kind === "video" ? await createMediaThumbnail(blob, kind) : null;
+        const { path, token, thumbnailPath, thumbnailToken } = await createUpload({
+          data: { conversationId, name, mime: blob.type, size: blob.size, thumbnail: Boolean(mediaThumbnail) },
         });
         activeUploadRef.current!.path = path;
         if (liveUploadRef.current) liveUploadRef.current.path = path;
         emitUploadState("start", 0);
+        if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
+        if (mediaThumbnail && thumbnailPath && thumbnailToken) {
+          try { await uploadSignedMediaWithProgress(thumbnailPath, thumbnailToken, mediaThumbnail, () => {}, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled)); }
+          catch (thumbnailError) { if (activeUploadRef.current?.cancelled) throw thumbnailError; console.warn("Thumbnail upload failed; sending original media.", thumbnailError); }
+        }
         if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
         await uploadSignedMediaWithProgress(path, token, blob, updateUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
         setUploadProgress(null);
