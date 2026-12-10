@@ -425,7 +425,7 @@ export const createMediaUpload = createServerFn({ method: "POST" })
           .number()
           .int()
           .positive()
-          .max(25 * 1024 * 1024),
+          .max(40 * 1024 * 1024),
         thumbnail: z.boolean().optional(),
       })
       .parse(input),

@@ -599,7 +599,7 @@ export function Composer({
     try {
       if (activeUploadRef.current?.cancelled) throw new DOMException("Upload cancelled", "AbortError");
       if (attachmentFile.size > 40 * 1024 * 1024) {
-        throw new Error("File is still larger than 40 MB after compression");
+        throw new Error("File exceeds the 40 MB upload limit");
       }
       const normalizedMime = attachmentFile.type || mime;
       const mediaKind = kindForMime(normalizedMime);
@@ -670,7 +670,7 @@ export function Composer({
         let attachmentFile = new File([blob], name || `attachment-${Date.now()}`, { type: blob.type || "application/octet-stream" });
         if (activeUploadRef.current?.cancelled) throw new DOMException("Upload cancelled", "AbortError");
         if (attachmentFile.size > 40 * 1024 * 1024) {
-          throw new Error("File is still larger than 40 MB after compression");
+          throw new Error("File exceeds the 40 MB upload limit");
         }
         const normalizedMime = attachmentFile.type || blob.type;
         const mediaKind = kind === "audio" ? "audio" : kindForMime(normalizedMime);
