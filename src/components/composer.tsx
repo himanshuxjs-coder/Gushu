@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { Paperclip, Send, Smile, Keyboard, Loader as Loader2, X, Mic, Camera, CalendarClock, ChevronUp, Pencil, Trash2 } from "lucide-react";
+import { Paperclip, Send, Smile, Keyboard, Delete, Loader as Loader2, X, Mic, Camera, CalendarClock, ChevronUp, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -1186,7 +1186,6 @@ export function Composer({
           onChange={(e) => handleTextChange(e.target.value)}
           readOnly={emoji}
           onFocus={() => {
-            if (emoji) setEmoji(false);
             setIsFocused(true);
             onFocus?.();
           }}
@@ -1352,16 +1351,8 @@ function EmojiPickerWrapper({
 }) {
   const isMobile = useIsMobile();
 
-  // Keep the native keyboard and custom emoji panel mutually exclusive.
-  // Focusing the message field always closes the picker; opening the picker
-  // explicitly blurs the field so mobile browsers dismiss the native keyboard.
-  useEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-    const handleInputFocus = () => setOpen(false);
-    input.addEventListener("focus", handleInputFocus);
-    return () => input.removeEventListener("focus", handleInputFocus);
-  }, [inputRef]);
+  // Emoji mode is exited only through the explicit ABC switch. The textarea
+  // stays read-only while this panel is open, so the system IME cannot return.
 
   const switchToTextKeyboard = () => {
     setOpen(false);
@@ -1389,7 +1380,12 @@ function EmojiPickerWrapper({
 
   const onEmoji = (d: any) => {
     setText((t) => t + d.emoji);
+    // Keep the mobile emoji keyboard open for consecutive selections.
     if (!isMobile) setOpen(false);
+  };
+
+  const onBackspace = () => {
+    setText((current) => Array.from(current).slice(0, -1).join(""));
   };
 
   const picker = (
@@ -1457,15 +1453,28 @@ function EmojiPickerWrapper({
               <p className="text-xs font-semibold tracking-wide text-foreground">EMOJI KEYBOARD</p>
               <p className="text-[10px] text-muted-foreground">Choose an emoji to insert</p>
             </div>
-            <button
-              type="button"
-              onClick={switchToTextKeyboard}
-              aria-label="Switch to text keyboard"
-              className="flex h-8 items-center gap-1.5 rounded-xl border border-border/70 bg-muted/70 px-2.5 text-xs font-semibold text-foreground transition-all duration-200 hover:bg-muted active:scale-95"
-            >
-              <Keyboard className="size-3.5" />
-              ABC
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={onBackspace}
+                aria-label="Delete last character"
+                title="Delete"
+                className="grid size-8 place-items-center rounded-xl border border-border/70 bg-muted/70 text-foreground transition-all duration-200 hover:bg-muted active:scale-95"
+              >
+                <Delete className="size-4" />
+              </button>
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={switchToTextKeyboard}
+                aria-label="Switch to text keyboard"
+                className="flex h-8 items-center gap-1.5 rounded-xl border border-border/70 bg-muted/70 px-2.5 text-xs font-semibold text-foreground transition-all duration-200 hover:bg-muted active:scale-95"
+              >
+                <Keyboard className="size-3.5" />
+                ABC
+              </button>
+            </div>
           </div>
           <div className="h-[calc(100%-2.75rem)] overflow-hidden rounded-xl">
             {open ? picker : null}
