@@ -147,230 +147,6 @@ async function createMediaThumbnail(file: Blob, kind: "image" | "video"): Promis
   finally { video.pause(); video.removeAttribute("src"); video.load(); URL.revokeObjectURL(objectUrl); }
 }
 
-type MediaProgress = (percent: number) => void;
-
-async function compressImageForUpload(file: File, onProgress: MediaProgress): Promise<File> {
-  // Keep animated GIFs intact and avoid re-encoding already-small images.
-  if (file.type === "image/gif" || file.size < 350 * 1024) {
-    onProgress(100);
-    return file;
-  }
-
-  let bitmap: ImageBitmap | null = null;
-  try {
-    onProgress(8);
-    bitmap = await createImageBitmap(file);
-    onProgress(28);
-    const maxSide = 2560;
-    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) {
-      onProgress(100);
-      return file;
-    }
-    context.imageSmoothingEnabled = true;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    onProgress(72);
-    const compressed = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.94));
-    onProgress(100);
-    if (!compressed || compressed.size >= file.size * 0.98) return file;
-    const baseName = file.name.replace(/\.[^/.]+$/, "") || "image";
-    return new File([compressed], `${baseName}.webp`, { type: "image/webp", lastModified: file.lastModified });
-  } catch {
-    onProgress(100);
-    return file;
-  } finally {
-    bitmap?.close();
-  }
-}
-
-async function compressVideoForUpload(
-  file: File,
-  onProgress: MediaProgress,
-  isCancelled: () => boolean,
-): Promise<File> {
-  if (file.size < 2 * 1024 * 1024 || typeof MediaRecorder === "undefined") {
-    onProgress(100);
-    return file;
-  }
-
-  const video = document.createElement("video");
-  const objectUrl = URL.createObjectURL(file);
-  let audioContext: AudioContext | null = null;
-  let sourceNode: MediaElementAudioSourceNode | null = null;
-  let canvasStream: MediaStream | null = null;
-  let audioStream: MediaStream | null = null;
-  let recordingStream: MediaStream | null = null;
-
-  try {
-    video.preload = "auto";
-    video.playsInline = true;
-    video.muted = false;
-    video.src = objectUrl;
-    await new Promise<void>((resolve, reject) => {
-      const timeout = window.setTimeout(() => reject(new Error("Video decoding timed out")), 20000);
-      video.onloadedmetadata = () => {
-        window.clearTimeout(timeout);
-        resolve();
-      };
-      video.onerror = () => {
-        window.clearTimeout(timeout);
-        reject(new Error("Video could not be decoded"));
-      };
-      video.load();
-    });
-
-    if (!Number.isFinite(video.duration) || video.duration <= 0 || video.duration > 600 || !video.videoWidth || !video.videoHeight) {
-      onProgress(100);
-      return file;
-    }
-    if (isCancelled()) throw new DOMException("Upload cancelled", "AbortError");
-
-    const AudioContextConstructor = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextConstructor || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
-      onProgress(100);
-      return file;
-    }
-
-    const candidates = [
-      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-      "video/mp4",
-      "video/webm;codecs=vp9,opus",
-      "video/webm;codecs=vp8,opus",
-      "video/webm",
-    ];
-    const outputMime = candidates.find((type) => MediaRecorder.isTypeSupported(type));
-    if (!outputMime) {
-      onProgress(100);
-      return file;
-    }
-
-    const maxSide = 1920;
-    const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(2, Math.round(video.videoWidth * scale / 2) * 2);
-    canvas.height = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
-    const context = canvas.getContext("2d");
-    if (!context) {
-      onProgress(100);
-      return file;
-    }
-    context.imageSmoothingEnabled = true;
-    context.imageSmoothingQuality = "high";
-
-    audioContext = new AudioContextConstructor();
-    sourceNode = audioContext.createMediaElementSource(video);
-    const audioDestination = audioContext.createMediaStreamDestination();
-    // Route audio into the recording stream, not the device speakers.
-    sourceNode.connect(audioDestination);
-    await audioContext.resume();
-    audioStream = audioDestination.stream;
-    canvasStream = canvas.captureStream(24);
-    recordingStream = new MediaStream([
-      ...canvasStream.getVideoTracks(),
-      ...audioStream.getAudioTracks(),
-    ]);
-
-    const recorder = new MediaRecorder(recordingStream, {
-      mimeType: outputMime,
-      videoBitsPerSecond: canvas.width > 1280 ? 3_800_000 : 2_600_000,
-      audioBitsPerSecond: 128_000,
-    });
-    const chunks: Blob[] = [];
-    const resultBlob = await new Promise<Blob>((resolve, reject) => {
-      let animationFrame = 0;
-      let timeoutId: number | null = null;
-      let failure: Error | null = null;
-      const cleanupRecording = () => {
-        cancelAnimationFrame(animationFrame);
-        if (timeoutId !== null) window.clearTimeout(timeoutId);
-      };
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunks.push(event.data);
-      };
-      recorder.onerror = () => {
-        failure = new Error("Video compression failed");
-        if (recorder.state !== "inactive") recorder.stop();
-      };
-      recorder.onstop = () => {
-        cleanupRecording();        if (failure) {
-          reject(failure);
-          return;
-        }
-        resolve(new Blob(chunks, { type: recorder.mimeType || outputMime }));
-      };
-      const drawFrame = () => {
-        if (isCancelled()) {
-          failure = new DOMException("Upload cancelled", "AbortError");
-          if (recorder.state !== "inactive") recorder.stop();
-          return;
-        }
-        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-          context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        }
-        onProgress(Math.min(99, Math.round((video.currentTime / video.duration) * 100)));
-        animationFrame = requestAnimationFrame(drawFrame);
-      };
-      video.onended = () => {
-        if (recorder.state !== "inactive") recorder.stop();
-      };
-      timeoutId = window.setTimeout(() => {
-        failure = new Error("Video compression timed out");
-        if (recorder.state !== "inactive") recorder.stop();
-      }, Math.ceil(video.duration * 1000) + 30000);
-      recorder.start(250);
-      animationFrame = requestAnimationFrame(drawFrame);
-      video.play().catch(() => {
-        failure = new Error("This browser cannot safely re-encode this video");
-        if (recorder.state !== "inactive") recorder.stop();
-      });
-    });
-
-    onProgress(100);
-    if (isCancelled()) throw new DOMException("Upload cancelled", "AbortError");
-    if (resultBlob.size >= file.size * 0.97) return file;
-    const extension = resultBlob.type.includes("mp4") ? "mp4" : "webm";
-    const baseName = file.name.replace(/\.[^/.]+$/, "") || "video";
-    return new File([resultBlob], `${baseName}.${extension}`, {
-      type: resultBlob.type || outputMime,
-      lastModified: file.lastModified,
-    });
-  } catch (error) {
-    if (isCancelled() || (error instanceof DOMException && error.name === "AbortError")) {
-      throw new DOMException("Upload cancelled", "AbortError");
-    }
-    console.warn("Video compression unavailable; sending the original video.", error);
-    onProgress(100);
-    return file;
-  } finally {
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
-    URL.revokeObjectURL(objectUrl);
-    recordingStream?.getTracks().forEach((track) => track.stop());
-    canvasStream?.getTracks().forEach((track) => track.stop());
-    audioStream?.getTracks().forEach((track) => track.stop());
-    sourceNode?.disconnect();
-    if (audioContext && audioContext.state !== "closed") await audioContext.close().catch(() => {});
-  }
-}
-
-async function prepareMediaForUpload(
-  file: File,
-  onProgress: MediaProgress,
-  isCancelled: () => boolean,
-): Promise<File> {
-  if (file.type.startsWith("image/")) return compressImageForUpload(file, onProgress);
-  if (file.type.startsWith("video/")) return compressVideoForUpload(file, onProgress, isCancelled);
-  onProgress(100);
-  return file;
-}
-
-
 export function Composer({
   conversationId,
   replyTo,
@@ -806,8 +582,8 @@ export function Composer({
 
   async function uploadAndSend(file: File) {
     if (uploadInProgressRef.current) return;
-    if (file.size > 100 * 1024 * 1024) {
-      toast.error("File too large to prepare (max 100 MB)");
+    if (file.size > 40 * 1024 * 1024) {
+      toast.error("File too large to prepare (max 40 MB)");
       return;
     }
 
@@ -821,14 +597,9 @@ export function Composer({
     emitUploadState("start", 0);
 
     try {
-      attachmentFile = await prepareMediaForUpload(
-        file,
-        (percent) => updateUploadProgress(Math.round(percent * 0.35)),
-        () => Boolean(activeUploadRef.current?.cancelled),
-      );
       if (activeUploadRef.current?.cancelled) throw new DOMException("Upload cancelled", "AbortError");
-      if (attachmentFile.size > 100 * 1024 * 1024) {
-        throw new Error("File is still larger than 100 MB after compression");
+      if (attachmentFile.size > 40 * 1024 * 1024) {
+        throw new Error("File is still larger than 40 MB after compression");
       }
       const normalizedMime = attachmentFile.type || mime;
       const mediaKind = kindForMime(normalizedMime);
@@ -845,13 +616,13 @@ export function Composer({
       }
       if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
       if (thumbnail && thumbnailPath && thumbnailToken) {
-        updateUploadProgress(38);
+        updateUploadProgress(2);
         try { await uploadSignedMediaWithProgress(thumbnailPath, thumbnailToken, thumbnail, () => {}, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled)); }
         catch (thumbnailError) { if (activeUploadRef.current?.cancelled) throw thumbnailError; console.warn("Thumbnail upload failed; sending original media.", thumbnailError); }
       }
       if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
-      updateUploadProgress(40);
-      await uploadSignedMediaWithProgress(path, token, attachmentFile, (percent) => updateUploadProgress(Math.min(99, 40 + Math.round(percent * 0.59))), (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
+      updateUploadProgress(3);
+      await uploadSignedMediaWithProgress(path, token, attachmentFile, (percent) => updateUploadProgress(Math.min(99, 3 + Math.round(percent * 0.96))), (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
       setUploadProgress(null);
       setCancelUploadDialogOpen(false);
       await send({
@@ -897,14 +668,9 @@ export function Composer({
       liveUploadRef.current = { uploadId: crypto.randomUUID(), senderId: meId, fileName: name || "Attachment", mime: blob.type || "application/octet-stream", size: blob.size, progress: 0 };
       lastUploadBroadcastRef.current = { at: 0, percent: -1 };      try {
         let attachmentFile = new File([blob], name || `attachment-${Date.now()}`, { type: blob.type || "application/octet-stream" });
-        attachmentFile = await prepareMediaForUpload(
-          attachmentFile,
-          (percent) => updateUploadProgress(Math.round(percent * 0.35)),
-          () => Boolean(activeUploadRef.current?.cancelled),
-        );
         if (activeUploadRef.current?.cancelled) throw new DOMException("Upload cancelled", "AbortError");
-        if (attachmentFile.size > 100 * 1024 * 1024) {
-          throw new Error("File is still larger than 100 MB after compression");
+        if (attachmentFile.size > 40 * 1024 * 1024) {
+          throw new Error("File is still larger than 40 MB after compression");
         }
         const normalizedMime = attachmentFile.type || blob.type;
         const mediaKind = kind === "audio" ? "audio" : kindForMime(normalizedMime);
@@ -923,13 +689,13 @@ export function Composer({
         emitUploadState("start", 0);
         if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
         if (mediaThumbnail && thumbnailPath && thumbnailToken) {
-          updateUploadProgress(38);
+          updateUploadProgress(2);
           try { await uploadSignedMediaWithProgress(thumbnailPath, thumbnailToken, mediaThumbnail, () => {}, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled)); }
           catch (thumbnailError) { if (activeUploadRef.current?.cancelled) throw thumbnailError; console.warn("Thumbnail upload failed; sending original media.", thumbnailError); }
         }
         if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
-        updateUploadProgress(40);
-        await uploadSignedMediaWithProgress(path, token, attachmentFile, (percent) => updateUploadProgress(Math.min(99, 40 + Math.round(percent * 0.59))), (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
+        updateUploadProgress(3);
+        await uploadSignedMediaWithProgress(path, token, attachmentFile, (percent) => updateUploadProgress(Math.min(99, 3 + Math.round(percent * 0.96))), (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
         setUploadProgress(null);
         setCancelUploadDialogOpen(false);
         await send({ data: { conversationId, media: { path, mime: normalizedMime, name: mediaName, size: attachmentFile.size, kind: mediaKind } } });
