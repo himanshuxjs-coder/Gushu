@@ -40,9 +40,71 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  const errorText = `${error?.name ?? "Error"}: ${error?.message ?? String(error)}`;
+  const isChunkLoadError =
+    /ChunkLoadError|dynamically imported module|importing a module script failed|loading css chunk|failed to fetch dynamically imported/i.test(errorText);
+  const isTransientLoadError =
+    error instanceof TypeError ||
+    /failed to fetch|network error|load failed|fetch failed|connection.*(?:reset|closed|lost)|request timed out|timeout/i.test(errorText);
+
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    reportLovableError(error, {
+      boundary: "tanstack_root_error_component",
+      errorName: error?.name,
+      errorMessage: error?.message,
+      isChunkLoadError,
+      isTransientLoadError,
+    });
+  }, [error, errorText, isChunkLoadError, isTransientLoadError]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !isTransientLoadError) return;
+
+    // A deployment can replace hashed JS chunks while an old tab is still
+    // open. Reload once for that specific failure instead of leaving the user
+    // on the generic error page.
+    const chunkReloadKey = "gushu:chunk-reload-at";
+    if (isChunkLoadError) {
+      const previousReload = Number(sessionStorage.getItem(chunkReloadKey) || 0);
+      if (!previousReload || Date.now() - previousReload > 120_000) {
+        sessionStorage.setItem(chunkReloadKey, String(Date.now()));
+        window.location.reload();
+        return;
+      }
+    }
+
+    // Transient Supabase/network failures should retry automatically, but
+    // cap retries to avoid an infinite render/request loop on a real outage.
+    const retryKey = "gushu:transient-route-retries";
+    let retryTimes: number[] = [];
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(retryKey) || "[]");
+      if (Array.isArray(stored)) retryTimes = stored.filter(
+        (value): value is number => typeof value === "number" && Date.now() - value < 60_000,
+      );
+    } catch {
+      retryTimes = [];
+    }
+    if (retryTimes.length >= 2) return;
+
+    retryTimes.push(Date.now());
+    sessionStorage.setItem(retryKey, JSON.stringify(retryTimes));
+    const timer = window.setTimeout(() => {
+      void router.invalidate().catch(() => undefined).finally(reset);
+    }, 650 * retryTimes.length);
+
+    return () => window.clearTimeout(timer);
+  }, [error, isChunkLoadError, isTransientLoadError, reset, router]);
+
+  const handleRetry = () => {
+    try {
+      sessionStorage.removeItem("gushu:transient-route-retries");
+      sessionStorage.removeItem("gushu:chunk-reload-at");
+    } catch {
+      // Storage can be unavailable in private browsing; manual retry still works.
+    }
+    void router.invalidate().catch(() => undefined).finally(reset);
+  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -55,10 +117,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
+            onClick={handleRetry}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Try again
