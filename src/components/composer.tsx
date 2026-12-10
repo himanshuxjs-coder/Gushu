@@ -29,6 +29,16 @@ const LazyEmojiPicker = lazy(async () => {
 
 const MAX_MESSAGE_LENGTH = 4000;
 
+type LiveUploadMeta = {
+  uploadId: string;
+  senderId: string;
+  fileName: string;
+  mime: string;
+  size: number;
+  path?: string;
+  progress: number;
+};
+
 type ScheduledMessage = {
   id: string;
   content: string;
@@ -126,6 +136,9 @@ export function Composer({
   const [cancelUploadDialogOpen, setCancelUploadDialogOpen] = useState(false);
   const uploadInProgressRef = useRef(false);
   const activeUploadRef = useRef<{ xhr: XMLHttpRequest | null; path: string | null; cancelled: boolean } | null>(null);
+  const uploadChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const liveUploadRef = useRef<LiveUploadMeta | null>(null);
+  const lastUploadBroadcastRef = useRef({ at: 0, percent: -1 });
   const [emoji, setEmoji] = useState(false);
   const [drag, setDrag] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -170,6 +183,39 @@ export function Composer({
   const updateScheduled = useServerFn(updateScheduledMessage);
   const cancelScheduled = useServerFn(cancelScheduledMessage);
   const queryClient = useQueryClient();
+
+  const emitUploadState = useCallback((action: "start" | "progress" | "complete" | "cancelled" | "failed", progress?: number) => {
+    const meta = liveUploadRef.current;
+    const channel = uploadChannelRef.current;
+    if (!meta || !channel) return;
+    const nextProgress = typeof progress === "number" ? progress : meta.progress;
+    meta.progress = nextProgress;
+    void channel.send({
+      type: "broadcast",
+      event: "upload-state",
+      payload: { ...meta, action, progress: nextProgress, updatedAt: Date.now() },
+    }).catch(() => {});
+  }, []);
+
+  const updateUploadProgress = useCallback((percent: number) => {
+    setUploadProgress(percent);
+    const now = Date.now();
+    const last = lastUploadBroadcastRef.current;
+    if (percent === 100 || percent - last.percent >= 2 || now - last.at >= 350) {
+      lastUploadBroadcastRef.current = { at: now, percent };
+      emitUploadState("progress", percent);
+    }
+  }, [emitUploadState]);
+
+  useEffect(() => {
+    const channel = supabase.channel("upload:" + conversationId, { config: { broadcast: { self: false } } });
+    uploadChannelRef.current = channel;
+    channel.subscribe();
+    return () => {
+      uploadChannelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [conversationId]);
 
   const refreshScheduledMessages = useCallback(async () => {
     try {
