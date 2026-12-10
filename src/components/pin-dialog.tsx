@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -24,40 +24,56 @@ export function PinDialog({ open, title, description, onSubmit, onCancel, errorM
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const pinRef = useRef("");
+  const submittingRef = useRef(false);
 
   const digits = ["1","2","3","4","5","6","7","8","9","","0","⌫"];
 
   useEffect(() => {
     if (open) {
+      pinRef.current = "";
+      submittingRef.current = false;
       setPin("");
       setError(null);
+      setLoading(false);
     }
   }, [open]);
 
-  const press = async (d: string) => {
-    if (loading) return;
+  const press = (d: string) => {
+    if (submittingRef.current) return;
+
     if (d === "⌫") {
-      setPin((p) => p.slice(0, -1));
+      const next = pinRef.current.slice(0, -1);
+      pinRef.current = next;
+      setPin(next);
       setError(null);
       return;
     }
-    if (!d) return;
-    const next = pin + d;
+    if (!d || pinRef.current.length >= 6) return;
+
+    const next = pinRef.current + d;
+    pinRef.current = next;
     setPin(next);
-    if (next.length === 6) {
-      setLoading(true);
+    setError(null);
+
+    if (next.length !== 6) return;
+
+    // Prevent duplicate submissions from rapid taps.
+    submittingRef.current = true;
+    setLoading(true);
+    void (async () => {
       try {
         const ok = await onSubmit(next);
-        if (ok === false) {
-          setError(errorMessage ?? "Incorrect PIN");
-        }
+        if (ok === false) setError(errorMessage ?? "Incorrect PIN");
       } catch {
         setError("Something went wrong");
       } finally {
+        pinRef.current = "";
+        submittingRef.current = false;
         setLoading(false);
         setPin("");
       }
-    }
+    })();
   };
 
   useEffect(() => {
@@ -118,8 +134,9 @@ export function PinDialog({ open, title, description, onSubmit, onCancel, errorM
               onClick={() => press(d)}
               disabled={loading || !d}
               aria-label={d === "⌫" ? "Delete last digit" : d ? `Enter digit ${d}` : undefined}
+              type="button"
               className={cn(
-                "flex h-14 items-center justify-center rounded-xl text-lg font-medium transition-all active:scale-95",
+                "flex h-14 touch-manipulation select-none items-center justify-center rounded-xl text-lg font-medium transition-[transform,background-color,opacity] duration-100 active:scale-[0.94]",
                 d === ""
                   ? "pointer-events-none opacity-0"
                   : d === "⌫"
