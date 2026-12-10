@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Drawer, DrawerContent, DrawerTrigger, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { VoiceRecorder } from "./voice-recorder";
 import { CameraCapture } from "./camera-capture";
-import { createMediaUpload, sendMessage } from "@/lib/messages.functions";
+import { cancelMediaUpload, createMediaUpload, sendMessage } from "@/lib/messages.functions";
 import { setTyping, clearTyping } from "@/lib/presence.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -46,7 +46,6 @@ async function uploadSignedMediaWithProgress(
   path: string,
   token: string,
   body: Blob,
-  contentType: string,
   onProgress: (percent: number) => void,
   onXhr: (xhr: XMLHttpRequest) => void,
   isCancelled: () => boolean,
@@ -163,6 +162,7 @@ export function Composer({
   });
   const send = useServerFn(sendMessage);
   const createUpload = useServerFn(createMediaUpload);
+  const cancelUpload = useServerFn(cancelMediaUpload);
   const setTypingStatus = useServerFn(setTyping);
   const clearTypingStatus = useServerFn(clearTyping);
   const listScheduled = useServerFn(listScheduledMessages);
@@ -541,7 +541,9 @@ export function Composer({
       });
       activeUploadRef.current!.path = path;
       if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
-      await uploadSignedMediaWithProgress(path, token, attachmentFile, normalizedMime, setUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
+      await uploadSignedMediaWithProgress(path, token, attachmentFile, setUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
+      setUploadProgress(null);
+      setCancelUploadDialogOpen(false);
       await send({
         data: {
           conversationId,
@@ -557,8 +559,11 @@ export function Composer({
     } catch (e: any) {
       const cancelled = Boolean(activeUploadRef.current?.cancelled);
       if (cancelled && activeUploadRef.current?.path) {
-        const { error } = await supabase.storage.from("chat-media").remove([activeUploadRef.current.path]);
-        if (error) toast.error("Upload cancelled, but temporary media cleanup failed. Please retry cleanup.");
+        try {
+          await cancelUpload({ data: { conversationId, path: activeUploadRef.current.path } });
+        } catch {
+          toast.error("Upload cancelled, but temporary media cleanup failed. Please contact support if the file remains.");
+        }
       } else if (!cancelled) {
         toast.error(e?.message ?? "Upload failed");
       }
@@ -582,15 +587,20 @@ export function Composer({
         });
         activeUploadRef.current!.path = path;
         if (activeUploadRef.current!.cancelled) throw new DOMException("Upload cancelled", "AbortError");
-        await uploadSignedMediaWithProgress(path, token, blob, blob.type, setUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
+        await uploadSignedMediaWithProgress(path, token, blob, setUploadProgress, (xhr) => { if (activeUploadRef.current) activeUploadRef.current.xhr = xhr; }, () => Boolean(activeUploadRef.current?.cancelled));
+        setUploadProgress(null);
+        setCancelUploadDialogOpen(false);
         await send({ data: { conversationId, media: { path, mime: blob.type, name, size: blob.size, kind } } });
         if (kind === "audio") setShowVoice(false);
         if (kind === "image" || kind === "video") setShowCamera(false);
       } catch (e: any) {
         const cancelled = Boolean(activeUploadRef.current?.cancelled);
         if (cancelled && activeUploadRef.current?.path) {
-          const { error } = await supabase.storage.from("chat-media").remove([activeUploadRef.current.path]);
-          if (error) toast.error("Upload cancelled, but temporary media cleanup failed. Please retry cleanup.");
+          try {
+            await cancelUpload({ data: { conversationId, path: activeUploadRef.current.path } });
+          } catch {
+            toast.error("Upload cancelled, but temporary media cleanup failed. Please contact support if the file remains.");
+          }
         } else if (!cancelled) {
           toast.error(e?.message ?? "Upload failed");
         }
@@ -601,7 +611,7 @@ export function Composer({
         setCancelUploadDialogOpen(false);
       }
     },
-    [conversationId, createUpload, send],
+    [conversationId, createUpload, send, cancelUpload],
   );
 
   const refocusInput = useCallback(() => {
