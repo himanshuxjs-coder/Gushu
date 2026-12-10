@@ -827,8 +827,8 @@ export function Composer({
         () => Boolean(activeUploadRef.current?.cancelled),
       );
       if (activeUploadRef.current?.cancelled) throw new DOMException("Upload cancelled", "AbortError");
-      if (attachmentFile.size > 25 * 1024 * 1024) {
-        throw new Error("File is still larger than 25 MB after compression");
+      if (attachmentFile.size > 100 * 1024 * 1024) {
+        throw new Error("File is still larger than 100 MB after compression");
       }
       const normalizedMime = attachmentFile.type || mime;
       const mediaKind = kindForMime(normalizedMime);
@@ -903,8 +903,8 @@ export function Composer({
           () => Boolean(activeUploadRef.current?.cancelled),
         );
         if (activeUploadRef.current?.cancelled) throw new DOMException("Upload cancelled", "AbortError");
-        if (attachmentFile.size > 25 * 1024 * 1024) {
-          throw new Error("File is still larger than 25 MB after compression");
+        if (attachmentFile.size > 100 * 1024 * 1024) {
+          throw new Error("File is still larger than 100 MB after compression");
         }
         const normalizedMime = attachmentFile.type || blob.type;
         const mediaKind = kind === "audio" ? "audio" : kindForMime(normalizedMime);
