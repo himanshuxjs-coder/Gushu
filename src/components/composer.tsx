@@ -41,6 +41,36 @@ function kindForMime(mime: string): "image" | "video" | "file" {
   return "file";
 }
 
+function uploadSignedMediaWithProgress(path: string, token: string, body: Blob, contentType: string, onProgress: (percent: number) => void): Promise<void> {
+  return new Promise(async (resolve, reject) => {
+    try {
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
+      const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+      if (!supabaseUrl || !publishableKey) throw new Error("Supabase upload configuration is missing");
+      const { data: { session } } = await supabase.auth.getSession();
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${supabaseUrl}/storage/v1/object/upload/sign/chat-media/${path}?token=${encodeURIComponent(token)}`);
+      xhr.setRequestHeader("apikey", publishableKey);
+      xhr.setRequestHeader("Content-Type", contentType || "application/octet-stream");
+      xhr.setRequestHeader("x-upsert", "false");
+      if (session?.access_token) xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      };
+      xhr.onerror = () => reject(new Error("Network error while uploading media"));
+      xhr.onabort = () => reject(new Error("Media upload was cancelled"));
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) { onProgress(100); resolve(); return; }
+        let message = "Upload failed";
+        try { const response = JSON.parse(xhr.responseText); message = response.message || response.error || message; }
+        catch { if (xhr.statusText) message = xhr.statusText; }
+        reject(new Error(message));
+      };
+      xhr.send(body);
+    } catch (error) { reject(error); }
+  });
+}
+
 export function Composer({
   conversationId,
   replyTo,
@@ -69,7 +99,8 @@ export function Composer({
   const { setTextWithoutRender, clear: clearDraft, loaded: draftLoaded, textRef } = useDraft(conversationId);
   const [hasText, setHasText] = useState(false);
   const hasTextRef = useRef(false);
-  const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const uploadInProgressRef = useRef(false);
   const [emoji, setEmoji] = useState(false);
   const [drag, setDrag] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -437,11 +468,14 @@ export function Composer({
   }, [meId]);
 
   async function uploadAndSend(file: File) {
+    if (uploadInProgressRef.current) return;
     if (file.size > 25 * 1024 * 1024) {
       toast.error("File too large (max 25 MB)");
       return;
     }
 
+    uploadInProgressRef.current = true;
+    setUploadProgress(0);
     let attachmentFile = file;
     const mime = file.type || "application/octet-stream";
     if (/^image\//i.test(mime) && !/^(image\/png|image\/jpeg|image\/jpg|image\/webp|image\/gif|image\/heic|image\/heif|image\/avif)$/i.test(mime)) {
@@ -468,7 +502,6 @@ export function Composer({
       }
     }
 
-    setBusy(true);
     try {
       const normalizedMime = attachmentFile.type || "application/octet-stream";
       const { path, token } = await createUpload({
@@ -479,12 +512,7 @@ export function Composer({
           size: attachmentFile.size,
         },
       });
-      const { error } = await supabase.storage
-        .from("chat-media")
-        .uploadToSignedUrl(path, token, attachmentFile, {
-          contentType: normalizedMime,
-        });
-      if (error) throw error;
+      await uploadSignedMediaWithProgress(path, token, attachmentFile, normalizedMime, setUploadProgress);
       await send({
         data: {
           conversationId,
@@ -500,28 +528,29 @@ export function Composer({
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
     } finally {
-      setBusy(false);
+      uploadInProgressRef.current = false;
+      setUploadProgress(null);
     }
   }
 
   const uploadAndSendMedia = useCallback(
     async (blob: Blob, kind: "image" | "audio" | "video", name: string) => {
-      setBusy(true);
+      if (uploadInProgressRef.current) return;
+      uploadInProgressRef.current = true;
+      setUploadProgress(0);
       try {
         const { path, token } = await createUpload({
           data: { conversationId, name, mime: blob.type, size: blob.size },
         });
-        const { error } = await supabase.storage
-          .from("chat-media")
-          .uploadToSignedUrl(path, token, blob, { contentType: blob.type });
-        if (error) throw error;
+        await uploadSignedMediaWithProgress(path, token, blob, blob.type, setUploadProgress);
         await send({ data: { conversationId, media: { path, mime: blob.type, name, size: blob.size, kind } } });
         if (kind === "audio") setShowVoice(false);
         if (kind === "image" || kind === "video") setShowCamera(false);
       } catch (e: any) {
         toast.error(e?.message ?? "Upload failed");
       } finally {
-        setBusy(false);
+        uploadInProgressRef.current = false;
+        setUploadProgress(null);
       }
     },
     [conversationId, createUpload, send],
@@ -535,7 +564,7 @@ export function Composer({
 
   async function submit() {
     const content = textRef.current.trim();
-    if (!content || busy) return;
+    if (!content) return;
 
     if (content.length > MAX_MESSAGE_LENGTH) {
       toast.error("Message cannot exceed 4000 characters.");
@@ -934,7 +963,6 @@ export function Composer({
             event.preventDefault();
             fileRef.current?.click();
           }}
-          disabled={busy}
           aria-label="Attach"
         >
           <Paperclip className="size-4" />
@@ -952,6 +980,13 @@ export function Composer({
             e.currentTarget.value = "";
           }}
         />
+        {uploadProgress !== null && (
+          <div className="flex size-9 shrink-0 animate-in items-center justify-center rounded-full bg-muted/70 p-0.5 fade-in zoom-in-90 duration-150" role="status" aria-label={`Uploading media: ${uploadProgress}%`} aria-live="polite" title={`Uploading media: ${uploadProgress}%`}>
+            <div className="grid size-full place-items-center rounded-full" style={{ background: `conic-gradient(hsl(var(--primary)) ${uploadProgress}%, hsl(var(--muted)) ${uploadProgress}% 100%)` }}>
+              <div className="grid size-[26px] place-items-center rounded-full bg-background text-[9px] font-semibold tabular-nums text-foreground">{uploadProgress}%</div>
+            </div>
+          </div>
+        )}
         <Textarea
           ref={textareaRef}
           defaultValue=""
@@ -977,7 +1012,7 @@ export function Composer({
 
         <EmojiPickerWrapper setText={setComposerText} />
 
-        {!hasText && !busy && (
+        {!hasText && (
           <div className="flex items-center gap-1 sm:gap-2">
             <Button
               type="button"
@@ -1020,10 +1055,10 @@ export function Composer({
               }
               void submit();
             }}
-            disabled={busy || !hasText}
+            disabled={!hasText}
             className={cn("h-8 rounded-xl px-3 sm:h-10 sm:px-4 sm:gap-1.5")}
           >
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            <Send className="size-4" />
             <span className="hidden text-[11px] font-bold uppercase tracking-wider sm:inline-block">Send</span>
           </Button>
         )}
