@@ -27,7 +27,6 @@ import { getUniversalDecoyConversation } from "@/lib/privacy.functions";
 import { toast } from "sonner";
 import {
   readCachedMessages,
-  readCachedPrivacySettings,
   writeCachedMessages,
   writeCachedPrivacySettings,
 } from "@/lib/local-chat-cache";
@@ -192,19 +191,18 @@ function ChatPage() {
   const settingsQuery = useQuery({
     queryKey: ["conv-settings", conversationId],
     queryFn: async () => {
-      try {
-        const settings = await withTimeout(
-          getSettings({ data: { conversationId } }),
-          10_000,
-          "Privacy settings check",
-        );
-        void writeCachedPrivacySettings(meId, conversationId, settings).catch(() => {});
-        return settings;
-      } catch (error) {
-        const cached = await readCachedPrivacySettings(meId, conversationId);
-        if (cached) return cached;
-        throw error;
-      }
+      // Privacy state is security-sensitive: never treat a stale local cache as
+      // authoritative when the server cannot be reached. A cached "unlocked"
+      // value could otherwise expose messages after the other participant locks
+      // this conversation. Let the query fail so the UI shows the verification
+      // error state instead of rendering messages from stale settings.
+      const settings = await withTimeout(
+        getSettings({ data: { conversationId } }),
+        10_000,
+        "Privacy settings check",
+      );
+      void writeCachedPrivacySettings(meId, conversationId, settings).catch(() => {});
+      return settings;
     },
     staleTime: 0,
     // Shared locks must reach the other participant even when Postgres Changes
