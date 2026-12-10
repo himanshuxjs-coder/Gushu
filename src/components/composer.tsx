@@ -75,6 +75,7 @@ export function Composer({
   const [drag, setDrag] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [keyboardValue, setKeyboardValue] = useState("");
   const [showVoice, setShowVoice] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [scheduledMessages, setScheduledMessages] = useState<ScheduledMessage[]>([]);
@@ -782,6 +783,7 @@ export function Composer({
     // Draft restoration is the only time the uncontrolled textarea needs its
     // value synchronized from React state; ordinary keystrokes stay DOM-local.
     if (textareaRef.current) textareaRef.current.value = textRef.current;
+    setKeyboardValue(textRef.current);
     const restoredHasText = Boolean(textRef.current.trim());
     hasTextRef.current = restoredHasText;
     setHasText(restoredHasText);
@@ -802,6 +804,7 @@ export function Composer({
         : valueOrUpdater;
       const boundedValue = nextValue.slice(0, MAX_MESSAGE_LENGTH);
       setTextWithoutRender(boundedValue);
+      if (keyboardOpen) setKeyboardValue(boundedValue);
       if (textareaRef.current && textareaRef.current.value !== boundedValue) {
         textareaRef.current.value = boundedValue;
       }
@@ -814,7 +817,7 @@ export function Composer({
       handleTyping(boundedValue);
       broadcastDraft(boundedValue);
     },
-    [textRef, setTextWithoutRender, scheduleTextareaResize, handleTyping, broadcastDraft],
+    [textRef, setTextWithoutRender, scheduleTextareaResize, handleTyping, broadcastDraft, keyboardOpen],
   );
 
   const handleTextChange = useCallback(
@@ -1058,7 +1061,7 @@ export function Composer({
       </div>
 
       {isMobile && keyboardOpen && (
-        <GushuKeyboard value={textRef.current} onKey={handleKeyboardKey} onClose={() => { setKeyboardOpen(false); textareaRef.current?.blur(); }} />
+        <GushuKeyboard value={keyboardValue} onKey={handleKeyboardKey} onClose={() => { setKeyboardOpen(false); textareaRef.current?.blur(); }} />
       )}
 
       {scheduleOpen && (
