@@ -60,7 +60,7 @@ async function uploadSignedMediaWithProgress(
   onXhr: (xhr: XMLHttpRequest) => void,
   isCancelled: () => boolean,
 ): Promise<void> {
-  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\\/$/, "");
+  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
   const publishableKey =
     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
     import.meta.env.VITE_SUPABASE_ANON_KEY ||
