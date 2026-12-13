@@ -173,8 +173,8 @@ Deno.serve(async (req) => {
             // Keep lock-screen content private: never include sender, message,
             // or conversation metadata in the notification payload.
             notification: {
-              title: "Gushu",
-              body: "Knock Knock",
+              title: "Knock Knock",
+              body: "",
             },
             android: {
               priority: "HIGH",
