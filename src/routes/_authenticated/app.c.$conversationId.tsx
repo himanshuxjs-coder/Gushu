@@ -8,7 +8,7 @@ import { getMessage, listMessages, markConversationSeenIfVisible, markRead } fro
 import { getConversationSettings, verifyConversationSecretCode } from "@/lib/conversation-settings.functions";
 import { ChatHeader } from "@/components/chat-header";
 import { MessageBubble } from "@/components/message-bubble";
-import { DraftBubble, TypingBubble } from "@/components/typing-indicator";
+import { TypingBubble } from "@/components/typing-indicator";
 import { Composer } from "@/components/composer";
 import { PinDialog } from "@/components/pin-dialog";
 import { SecretCodeDialog } from "@/components/secret-code-dialog";
@@ -114,7 +114,6 @@ function ChatPage() {
   const lastScrollTopRef = useRef(0);
   const isNearBottomRef = useRef(true);
   const [isTyping, setIsTyping] = useState(false);
-  const [otherUserDraft, setOtherUserDraft] = useState<string | null>(null);
   const [pendingUploads, setPendingUploads] = useState<Record<string, PendingMediaUpload>>({});
   const pendingUploadTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2278,11 +2277,6 @@ function ChatPage() {
                   </div>
                 );
               })}
-            {otherUserDraft && draftPreviewEnabled && (
-              <div className="relative z-10">
-                <DraftBubble text={otherUserDraft} />
-              </div>
-            )}
             {msgs.data && msgs.data.length === 0 && !msgs.isLoading && (
               <div className="flex h-full min-h-[200px] items-center justify-center text-center text-sm text-muted-foreground">
                 <div>
@@ -2373,7 +2367,6 @@ function ChatPage() {
                 }
               }
             }}
-            onDraftChange={(text) => setOtherUserDraft(text)}
             onUploadState={(payload) => {
               void realtimeRef.current?.send({ type: "broadcast", event: "upload-state", payload }).catch(() => {});
             }}
