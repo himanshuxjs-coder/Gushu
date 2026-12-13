@@ -69,7 +69,7 @@ const COMMON_PUBLIC_SUFFIXES = new Set([
 ]);
 
 function isValidLinkCandidate(candidate: string): boolean {
-  const normalized = /^(https?|ftp):\/\//i.test(candidate) ? candidate : \`https://\${candidate}\`;
+  const normalized = /^(https?|ftp):\/\//i.test(candidate) ? candidate : `https://${candidate}`;
   try {
     const parsed = new URL(normalized);
     if (!["http:", "https:", "ftp:"].includes(parsed.protocol)) return false;
@@ -101,9 +101,9 @@ function LinkifiedText({ text }: { text: string }) {
     }
     if (!url || !isValidLinkCandidate(url)) continue;
     if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
-    const href = /^(https?|ftp):\/\//i.test(url) ? url : \`https://\${url}\`;
+    const href = /^(https?|ftp):\/\//i.test(url) ? url : `https://${url}`;
     parts.push(
-      <a key={\`\${match.index}-\${url}\`} href={href} target="_blank" rel="noopener noreferrer"
+      <a key={`${match.index}-${url}`} href={href} target="_blank" rel="noopener noreferrer"
         className="break-all font-medium underline decoration-current/40 underline-offset-2 transition-colors hover:decoration-current"
         onClick={(event) => event.stopPropagation()}>
         {url}
