@@ -4,7 +4,7 @@ import { generateSW } from "workbox-build";
 const publicDirectory = resolve(".output/public");
 const result = await generateSW({
   globDirectory: publicDirectory,
-  globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+  globPatterns: ["**/*.{ico,png,svg,woff2}"],
   globIgnores: ["sw.js", "workbox-*.js"],
   swDest: resolve(publicDirectory, "sw.js"),
   cleanupOutdatedCaches: true,
@@ -16,7 +16,7 @@ const result = await generateSW({
     {
       urlPattern: ({ url, request }) =>
         url.origin === self.location.origin &&
-        ["script", "style", "font", "image"].includes(request.destination),
+        ["font", "image"].includes(request.destination),
       handler: "CacheFirst",
       options: {
         cacheName: "gushu-static-assets",
