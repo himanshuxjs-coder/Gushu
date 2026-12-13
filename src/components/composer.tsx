@@ -403,6 +403,12 @@ export function Composer({
     subscribeWithReconnect(draftChannel);
 
     return () => {
+      if (draftBroadcastTimerRef.current) clearTimeout(draftBroadcastTimerRef.current);
+      void draftChannel.send({
+        type: "broadcast",
+        event: "draft-clear",
+        payload: { userId: meId },
+      }).catch(() => {});
       if (draftChannelRef.current === draftChannel) {
         void supabase.removeChannel(draftChannel);
         draftChannelRef.current = null;
@@ -411,14 +417,8 @@ export function Composer({
         cancelAnimationFrame(textareaResizeFrameRef.current);
         textareaResizeFrameRef.current = null;
       }
-      if (draftBroadcastTimerRef.current) clearTimeout(draftBroadcastTimerRef.current);
       if (otherDraftExpiryRef.current) clearTimeout(otherDraftExpiryRef.current);
       setOtherDraftText("");
-      void draftChannel.send({
-        type: "broadcast",
-        event: "draft-clear",
-        payload: { userId: meId },
-      }).catch(() => {});
     };
   }, [conversationId, draftPreviewEnabled, meId, other?.id]);
 
