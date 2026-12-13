@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 // Bump this when an installed build must obtain a new FCM registration token.
 // The previous production token was rejected by FCM as UNREGISTERED.
-const PUSH_TOKEN_REGISTRATION_VERSION = "2026-12-13-custom-sound-v6";
+const PUSH_TOKEN_REGISTRATION_VERSION = "2026-12-13-custom-sound-v8";
 
 export const usePushNotifications = (userId: string | undefined) => {
   useEffect(() => {
@@ -27,12 +27,12 @@ export const usePushNotifications = (userId: string | undefined) => {
 
         if (Capacitor.getPlatform() === 'android') {
           await PushNotifications.createChannel({
-            id: 'gushu-message-v7',
+            id: 'gushu-message-v8',
             name: 'Gushu Messages',
             description: 'Incoming Gushu messages and alerts',
             importance: 5,
             visibility: 1,
-            sound: 'gushu_notification',
+            sound: 'gushu_notification.wav',
             vibration: true,
           });
         }
