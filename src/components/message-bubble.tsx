@@ -59,6 +59,32 @@ export type Message = {
 
 const DEFAULT_REACTIONS = ["❤️", "😂", "🔥", "👍", "😮", "😢"];
 
+const COMMON_PUBLIC_SUFFIXES = new Set([
+  "com", "org", "net", "edu", "gov", "mil", "int", "in", "co", "io", "ai",
+  "app", "dev", "me", "info", "biz", "xyz", "online", "site", "tech", "store",
+  "blog", "cloud", "uk", "us", "ca", "au", "nz", "de", "fr", "es", "it", "nl",
+  "be", "ch", "at", "se", "no", "dk", "fi", "ie", "pt", "pl", "cz", "jp",
+  "kr", "cn", "sg", "hk", "tw", "br", "mx", "za", "ae", "sa", "pk", "bd",
+  "lk", "np", "ru", "ua", "tv", "fm", "gg", "sh",
+]);
+
+function isValidLinkCandidate(candidate: string): boolean {
+  const normalized = /^(https?|ftp):\/\//i.test(candidate) ? candidate : \`https://\${candidate}\`;
+  try {
+    const parsed = new URL(normalized);
+    if (!["http:", "https:", "ftp:"].includes(parsed.protocol)) return false;
+    const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!hostname || hostname.length > 253 || !hostname.includes(".")) return false;
+    const labels = hostname.split(".");
+    if (labels.some((label) => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))) return false;
+    const suffix = labels[labels.length - 1];
+    // Unknown two-letter endings are rejected to avoid false positives like "abc.vd".
+    return COMMON_PUBLIC_SUFFIXES.has(suffix) || (suffix.length >= 3 && /^[a-z]{3,}$/.test(suffix));
+  } catch {
+    return false;
+  }
+}
+
 function LinkifiedText({ text }: { text: string }) {
   const urlPattern = /(https?:\/\/[^\s<>]+|ftp:\/\/[^\s<>]+|www\.[^\s<>]+|(?<![@\w])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s<>]*)?)/gi;
   const parts: React.ReactNode[] = [];
@@ -73,10 +99,11 @@ function LinkifiedText({ text }: { text: string }) {
       trailing = url.slice(-1) + trailing;
       url = url.slice(0, -1);
     }
+    if (!url || !isValidLinkCandidate(url)) continue;
     if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
-    const href = /^(https?|ftp):\/\//i.test(url) ? url : `https://${url}`;
+    const href = /^(https?|ftp):\/\//i.test(url) ? url : \`https://\${url}\`;
     parts.push(
-      <a key={`${match.index}-${url}`} href={href} target="_blank" rel="noopener noreferrer"
+      <a key={\`\${match.index}-\${url}\`} href={href} target="_blank" rel="noopener noreferrer"
         className="break-all font-medium underline decoration-current/40 underline-offset-2 transition-colors hover:decoration-current"
         onClick={(event) => event.stopPropagation()}>
         {url}
