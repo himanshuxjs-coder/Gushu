@@ -176,13 +176,16 @@ public class MainActivity extends BridgeActivity {
 
         // Use a new channel ID so Android does not retain an older silent channel's settings.
         NotificationChannel channel = new NotificationChannel(
-                "gushu-message-v9",
+                "gushu-message-v10",
                 "Gushu Messages",
                 NotificationManager.IMPORTANCE_HIGH
         );
         channel.setDescription("Incoming Gushu messages and alerts");
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         channel.enableVibration(true);
+        channel.setVibrationPattern(new long[]{0, 250, 150, 250});
+        channel.enableLights(true);
+        channel.setLightColor(0xFFC7F36B);
 
         Uri soundUri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.gushu_notification);
         AudioAttributes audioAttributes = new AudioAttributes.Builder()
