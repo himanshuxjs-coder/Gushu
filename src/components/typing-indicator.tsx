@@ -46,15 +46,15 @@ export function DraftBubble({ text }: { text: string }) {
       className="flex items-end gap-2 py-1 animate-in fade-in duration-100"
       aria-label="Draft preview"
     >
-      <div className="max-w-[75%] md:max-w-[70%]">
+      <div className="min-w-0 w-fit max-w-[min(75%,42rem)] md:max-w-[min(70%,48rem)]">
         <div
           className={cn(
-            "relative inline-block rounded-2xl rounded-tl-md px-4 py-2.5 text-sm leading-relaxed shadow-sm ring-1",
+            "relative block min-w-0 max-w-full rounded-2xl rounded-tl-md px-4 py-2.5 text-sm leading-relaxed shadow-sm ring-1",
             "bg-muted text-foreground ring-border",
             "transition-colors duration-100",
           )}
         >
-          <p className="whitespace-pre-wrap break-words italic [overflow-wrap:anywhere]">
+          <p className="min-w-0 whitespace-pre-wrap break-words italic [overflow-wrap:anywhere]">
             {text}
           </p>
           {/* Small pulsing dot to indicate it's a live draft */}
