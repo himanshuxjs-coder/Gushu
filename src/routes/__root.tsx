@@ -86,7 +86,17 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       // Storage can be unavailable; fall through to the visible retry screen.
       return;
     }
-    if (retryTimes.length >= 2) return;
+    if (retryTimes.length >= 2) {
+      // If route-level recovery did not work, do one bounded full reload.
+      // The cooldown prevents a broken deployment or offline connection loop.
+      const recoveryReloadKey = "gushu:transient-reload-at";
+      const previousRecoveryReload = Number(sessionStorage.getItem(recoveryReloadKey) || 0);
+      if (!previousRecoveryReload || Date.now() - previousRecoveryReload > 120_000) {
+        sessionStorage.setItem(recoveryReloadKey, String(Date.now()));
+        window.location.reload();
+      }
+      return;
+    }
 
     retryTimes.push(Date.now());
     try {
@@ -95,7 +105,11 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       return;
     }
     const timer = window.setTimeout(() => {
-      void router.invalidate().catch(() => undefined).finally(reset);
+      if (isTransientLoadError) {
+      window.location.reload();
+      return;
+    }
+    void router.invalidate().catch(() => undefined).finally(reset);
     }, 650 * retryTimes.length);
 
     return () => window.clearTimeout(timer);
@@ -105,6 +119,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     try {
       sessionStorage.removeItem("gushu:transient-route-retries");
       sessionStorage.removeItem("gushu:chunk-reload-at");
+      sessionStorage.removeItem("gushu:transient-reload-at");
     } catch {
       // Storage can be unavailable in private browsing; manual retry still works.
     }
