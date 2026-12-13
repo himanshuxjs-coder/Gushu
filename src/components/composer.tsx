@@ -305,7 +305,6 @@ export function Composer({
       } else {
         await createScheduled({ data: { conversationId, content: scheduleContent, scheduledFor } });
         setComposerText("");
-        clearDraftBroadcast();
         toast.success("Message scheduled");
       }
       await refreshScheduledMessages();
@@ -364,43 +363,26 @@ export function Composer({
     };
   }, [conversationId, clearTypingStatus]);
 
-  // Set up draft broadcast channel when draft preview is enabled
+  // The shared realtime channel is used only for typing indicators.
+  // Draft text is private and is never broadcast to other participants.
   useEffect(() => {
     if (!draftPreviewEnabled) {
       if (draftChannelRef.current) {
-        supabase.removeChannel(draftChannelRef.current);
+        void supabase.removeChannel(draftChannelRef.current);
         draftChannelRef.current = null;
       }
       return;
     }
 
-    // Clean up any existing channel
     if (draftChannelRef.current) {
-      supabase.removeChannel(draftChannelRef.current);
+      void supabase.removeChannel(draftChannelRef.current);
     }
 
     const draftChannel = supabase.channel(`draft:${conversationId}`, {
       config: { broadcast: { self: false } },
     });
+
     draftChannel
-      .on("broadcast", { event: "draft" }, (payload) => {
-        const data = payload.payload as { userId: string; text: string; seq?: number; sessionId?: string } | null;
-        if (!data || data.userId === meId) return;
-        const sessionId = data.sessionId ?? "legacy";
-        const previous = lastDraftSequenceRef.current.get(data.userId);
-        if (previous?.sessionId === sessionId && typeof data.seq === "number" && data.seq <= previous.seq) return;
-        if (typeof data.seq === "number") lastDraftSequenceRef.current.set(data.userId, { sessionId, seq: data.seq });
-        onDraftChangeRef.current?.(data.text ?? null);
-      })
-      .on("broadcast", { event: "draft-clear" }, (payload) => {
-        const data = payload.payload as { userId: string; seq?: number; sessionId?: string } | null;
-        if (!data || data.userId === meId) return;
-        const sessionId = data.sessionId ?? "legacy";
-        const previous = lastDraftSequenceRef.current.get(data.userId);
-        if (previous?.sessionId === sessionId && typeof data.seq === "number" && data.seq <= previous.seq) return;
-        if (typeof data.seq === "number") lastDraftSequenceRef.current.set(data.userId, { sessionId, seq: data.seq });
-        onDraftChangeRef.current?.(null);
-      })
       .on("broadcast", { event: "typing" }, (payload) => {
         const data = payload.payload as { userId: string } | null;
         if (!data || data.userId === meId) return;
@@ -412,46 +394,13 @@ export function Composer({
         onTypingChangeRef.current?.(false);
       });
 
-    // Keep the channel reference available before subscribing. The latest
-    // complete draft is replayed immediately after initial connect and every
-    // successful reconnect, so a dropped keystroke cannot leave a stale preview.
     draftChannelRef.current = draftChannel;
-    const publishLatestDraft = () => {
-      const latestText = latestDraftTextRef.current;
-      const seq = ++draftSequenceRef.current;
-      const hasText = latestText.length > 0;
-      void draftChannel.send({
-        type: "broadcast",
-        event: hasText ? "draft" : "draft-clear",
-        payload: hasText
-          ? { userId: meId, text: latestText, seq, sessionId: draftSessionIdRef.current }
-          : { userId: meId, seq, sessionId: draftSessionIdRef.current },
-      }).catch(() => {});
-    };
-    subscribeWithReconnect(draftChannel, publishLatestDraft, publishLatestDraft);
+    subscribeWithReconnect(draftChannel);
 
     return () => {
-      if (draftChannelRef.current) {
-        // Broadcast final clear when unmounting
-        draftChannelRef.current.send({
-          type: "broadcast",
-          event: "draft-clear",
-          payload: {
-            userId: meId,
-            seq: ++draftSequenceRef.current,
-            sessionId: draftSessionIdRef.current,
-          },
-        }).catch(() => {});
-        supabase.removeChannel(draftChannelRef.current);
+      if (draftChannelRef.current === draftChannel) {
+        void supabase.removeChannel(draftChannel);
         draftChannelRef.current = null;
-      }
-      if (draftDebounceRef.current) {
-        clearTimeout(draftDebounceRef.current);
-        draftDebounceRef.current = null;
-      }
-      if (draftAnimationFrameRef.current !== null) {
-        cancelAnimationFrame(draftAnimationFrameRef.current);
-        draftAnimationFrameRef.current = null;
       }
       if (textareaResizeFrameRef.current !== null) {
         cancelAnimationFrame(textareaResizeFrameRef.current);
@@ -508,73 +457,6 @@ export function Composer({
     },
     [conversationId, setTypingStatus, clearTypingStatus, meId],
   );
-
-  // Broadcast every input change immediately. Sequence numbers let the receiver
-  // discard delayed/out-of-order packets, so a stale partial draft cannot replace
-  // a newer full draft when the connection is busy.
-  const latestDraftTextRef = useRef("");
-  const broadcastDraft = useCallback(
-    (currentText: string) => {
-      if (!draftPreviewEnabled || !draftChannelRef.current) return;
-      if (currentText === latestDraftTextRef.current) return;
-
-      latestDraftTextRef.current = currentText;
-      lastDraftTextRef.current = currentText;
-      const seq = ++draftSequenceRef.current;
-      const hasText = currentText.length > 0;
-      void draftChannelRef.current.send({
-        type: "broadcast",
-        event: hasText ? "draft" : "draft-clear",
-        payload: hasText
-          ? { userId: meId, text: currentText, seq, sessionId: draftSessionIdRef.current }
-          : { userId: meId, seq, sessionId: draftSessionIdRef.current },
-      }).catch(() => {});
-
-      // Re-send only the newest full snapshot shortly after typing stops.
-      // This is a recovery packet, not a debounce: the first update above is
-      // sent on the same input event, with no timer in front of it.
-      if (draftDebounceRef.current) clearTimeout(draftDebounceRef.current);
-      draftDebounceRef.current = setTimeout(() => {
-        draftDebounceRef.current = null;
-        const channel = draftChannelRef.current;
-        if (!channel) return;
-        const latestText = latestDraftTextRef.current;
-        const latestHasText = latestText.length > 0;
-        const latestSeq = ++draftSequenceRef.current;
-        void channel.send({
-          type: "broadcast",
-          event: latestHasText ? "draft" : "draft-clear",
-          payload: latestHasText
-            ? { userId: meId, text: latestText, seq: latestSeq, sessionId: draftSessionIdRef.current }
-            : { userId: meId, seq: latestSeq, sessionId: draftSessionIdRef.current },
-        }).catch(() => {});
-      }, 90);
-    },
-    [draftPreviewEnabled, meId],
-  );
-
-  // Clear draft broadcast when message is sent
-  const clearDraftBroadcast = useCallback(() => {
-    if (!draftChannelRef.current) return;
-    if (draftDebounceRef.current) {
-      clearTimeout(draftDebounceRef.current);
-      draftDebounceRef.current = null;
-    }
-    if (draftAnimationFrameRef.current !== null) {
-      cancelAnimationFrame(draftAnimationFrameRef.current);
-      draftAnimationFrameRef.current = null;
-    }
-    lastDraftTextRef.current = "";
-    latestDraftTextRef.current = "";
-    const seq = ++draftSequenceRef.current;
-    draftChannelRef.current
-      .send({
-        type: "broadcast",
-        event: "draft-clear",
-        payload: { userId: meId, seq, sessionId: draftSessionIdRef.current },
-      })
-      .catch(() => {});
-  }, [meId]);
 
   async function uploadAndSend(file: File) {
     if (uploadInProgressRef.current) return;
@@ -1001,7 +883,6 @@ export function Composer({
       }
       scheduleTextareaResize();
       handleTyping(boundedValue);
-      broadcastDraft(boundedValue);
     },
     [textRef, setTextWithoutRender, scheduleTextareaResize, handleTyping, broadcastDraft],
   );
@@ -1175,8 +1056,7 @@ export function Composer({
             onBlur?.();
             if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
             clearTypingStatus({ data: { conversationId } }).catch(() => {});
-            clearDraftBroadcast();
-          }}
+                }}
           onKeyDown={onKeyDown}
           rows={1}
           placeholder="Type a message…"
