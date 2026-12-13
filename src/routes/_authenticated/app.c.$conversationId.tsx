@@ -218,7 +218,9 @@ function ChatPage() {
       void writeCachedPrivacySettings(meId, conversationId, settings).catch(() => {});
       return settings;
     },
-    staleTime: 0,
+    // Reuse the settings fetched by search/list prewarming on first render.
+    // The 2-second active poll and realtime lock events still keep shared locks fresh.
+    staleTime: 10_000,
     // Shared locks must reach the other participant even when Postgres Changes
     // cannot deliver that participant's row because of row-level security.
     // Poll only while this chat is open; React Query pauses in the background.
@@ -433,7 +435,10 @@ function ChatPage() {
     // Run an incremental server catch-up every time this chat becomes actively
     // visible again (including returning from another screen or app focus).
     // This uses the same bounded cursor query as the initial entry/reconnect path.
-    if (!isChatVisible) return;
+    // Never run message catch-up for a locked/hidden chat. Also wait for the
+    // initial messages query to settle; otherwise a cold entry can launch two
+    // full latest-page requests at the same time.
+    if (!isChatVisible || !settingsQuery.data || isLocked || isHiddenLocked || !msgs.isFetched) return;
 
     let cancelled = false;
     setRefreshingOnEntry(true);
@@ -576,7 +581,7 @@ function ChatPage() {
       cancelled = true;
       if (syncNewMessagesRef.current === runSync) syncNewMessagesRef.current = null;
     };
-  }, [conversationId, hasSeenReceipt, isChatVisible, location.pathname, listMsgs, meId, queryClient, showNewMessagesSeparator]);
+  }, [conversationId, hasSeenReceipt, isChatVisible, isLocked, isHiddenLocked, settingsQuery.data, msgs.isFetched, location.pathname, listMsgs, meId, queryClient, showNewMessagesSeparator]);
 
   // On bfcache restoration, reconcile through the same incremental cursor
   // path used by Realtime reconnects. Focus/online are already handled by the
