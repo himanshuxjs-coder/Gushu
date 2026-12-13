@@ -176,7 +176,7 @@ public class MainActivity extends BridgeActivity {
 
         // Use a new channel ID so Android does not retain an older silent channel's settings.
         NotificationChannel channel = new NotificationChannel(
-                "gushu-message-v10",
+                "gushu-message-v9",
                 "Gushu Messages",
                 NotificationManager.IMPORTANCE_HIGH
         );
