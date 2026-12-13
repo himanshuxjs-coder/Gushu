@@ -103,12 +103,9 @@ function AppShell() {
     const listener = CapacitorApp.addListener("backButton", ({ canGoBack }) => {
       const isInboxRoot = location.pathname === "/app" || location.pathname === "/app/";
 
-      if (!isInboxRoot && canGoBack) {
-        window.history.back();
-        return;
-      }
-
       if (!isInboxRoot) {
+        // Return directly to the inbox instead of relying on potentially stale
+        // WebView history entries left by chat/search navigation.
         void navigate({ to: "/app", replace: true });
         return;
       }
