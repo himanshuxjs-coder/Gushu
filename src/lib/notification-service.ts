@@ -72,7 +72,7 @@ export async function showPrivacyNotification(
 
   try {
     const notification = new Notification("Gushu", {
-      body: options?.body ?? "Knock Knock! 👀",
+      body: "Knock Knock",
       requireInteraction: options?.requireInteraction ?? false,
       silent: false, // We're playing our own sound too
       renotify: true,
