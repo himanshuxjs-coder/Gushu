@@ -168,7 +168,10 @@ export function Composer({
 }) {
   const { setTextWithoutRender, clear: clearDraft, loaded: draftLoaded, textRef } = useDraft(conversationId);
   const [hasText, setHasText] = useState(false);
+  const [otherDraftText, setOtherDraftText] = useState("");
   const hasTextRef = useRef(false);
+  const draftBroadcastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const otherDraftExpiryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [cancelUploadDialogOpen, setCancelUploadDialogOpen] = useState(false);
   const uploadInProgressRef = useRef(false);
@@ -353,8 +356,7 @@ export function Composer({
     };
   }, [conversationId, clearTypingStatus]);
 
-  // The shared realtime channel is used only for typing indicators.
-  // Draft text is private and is never broadcast to other participants.
+  // Share live draft text with the other participant in this 1:1 conversation.
   useEffect(() => {
     if (!draftPreviewEnabled) {
       if (draftChannelRef.current) {
@@ -382,6 +384,19 @@ export function Composer({
         const data = payload.payload as { userId: string } | null;
         if (!data || data.userId === meId) return;
         onTypingChangeRef.current?.(false);
+      })
+      .on("broadcast", { event: "draft-update" }, (payload) => {
+        const data = payload.payload as { userId: string; text: string } | null;
+        if (!data || data.userId === meId || (other?.id && data.userId !== other.id)) return;
+        setOtherDraftText(data.text || "");
+        if (otherDraftExpiryRef.current) clearTimeout(otherDraftExpiryRef.current);
+        otherDraftExpiryRef.current = setTimeout(() => setOtherDraftText(""), 8000);
+      })
+      .on("broadcast", { event: "draft-clear" }, (payload) => {
+        const data = payload.payload as { userId: string } | null;
+        if (!data || data.userId === meId || (other?.id && data.userId !== other.id)) return;
+        setOtherDraftText("");
+        if (otherDraftExpiryRef.current) clearTimeout(otherDraftExpiryRef.current);
       });
 
     draftChannelRef.current = draftChannel;
@@ -396,8 +411,16 @@ export function Composer({
         cancelAnimationFrame(textareaResizeFrameRef.current);
         textareaResizeFrameRef.current = null;
       }
+      if (draftBroadcastTimerRef.current) clearTimeout(draftBroadcastTimerRef.current);
+      if (otherDraftExpiryRef.current) clearTimeout(otherDraftExpiryRef.current);
+      setOtherDraftText("");
+      void draftChannel.send({
+        type: "broadcast",
+        event: "draft-clear",
+        payload: { userId: meId },
+      }).catch(() => {});
     };
-  }, [conversationId, draftPreviewEnabled, meId]);
+  }, [conversationId, draftPreviewEnabled, meId, other?.id]);
 
   const handleTyping = useCallback(
     (currentText: string) => {
@@ -656,6 +679,14 @@ export function Composer({
     };
 
     clearDraft();
+    if (draftBroadcastTimerRef.current) clearTimeout(draftBroadcastTimerRef.current);
+    if (draftChannelRef.current) {
+      void draftChannelRef.current.send({
+        type: "broadcast",
+        event: "draft-clear",
+        payload: { userId: meId },
+      }).catch(() => {});
+    }
     if (textareaRef.current) textareaRef.current.value = "";
     if (hasTextRef.current) {
       hasTextRef.current = false;
@@ -862,6 +893,26 @@ export function Composer({
         : valueOrUpdater;
       const boundedValue = nextValue.slice(0, MAX_MESSAGE_LENGTH);
       setTextWithoutRender(boundedValue);
+      if (draftBroadcastTimerRef.current) clearTimeout(draftBroadcastTimerRef.current);
+      if (draftChannelRef.current) {
+        draftBroadcastTimerRef.current = setTimeout(() => {
+          const channel = draftChannelRef.current;
+          if (!channel) return;
+          if (boundedValue.trim()) {
+            void channel.send({
+              type: "broadcast",
+              event: "draft-update",
+              payload: { userId: meId, text: boundedValue },
+            }).catch(() => {});
+          } else {
+            void channel.send({
+              type: "broadcast",
+              event: "draft-clear",
+              payload: { userId: meId },
+            }).catch(() => {});
+          }
+        }, 45);
+      }
       if (textareaRef.current && textareaRef.current.value !== boundedValue) {
         textareaRef.current.value = boundedValue;
       }
@@ -873,7 +924,7 @@ export function Composer({
       scheduleTextareaResize();
       handleTyping(boundedValue);
     },
-    [textRef, setTextWithoutRender, scheduleTextareaResize, handleTyping],
+    [textRef, setTextWithoutRender, scheduleTextareaResize, handleTyping, meId],
   );
 
   const handleTextChange = useCallback(
@@ -915,6 +966,19 @@ export function Composer({
       {drag && (
         <div className="pointer-events-none absolute inset-4 grid place-items-center rounded-2xl border-2 border-dashed border-foreground/30 bg-foreground/5 text-xs uppercase tracking-widest text-foreground/70">
           Drop to send
+        </div>
+      )}
+
+      {otherDraftText.trim() && (
+        <div className="mx-auto mb-2 max-w-4xl px-2 md:px-0" aria-live="polite">
+          <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-primary/25 bg-primary/5 px-3 py-2 text-sm shadow-sm">
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
+              {other?.display_name || other?.username || "Other"} is typing
+            </p>
+            <p className="whitespace-pre-wrap break-words text-foreground" style={{ overflowWrap: "anywhere" }}>
+              {otherDraftText}
+            </p>
+          </div>
         </div>
       )}
 
