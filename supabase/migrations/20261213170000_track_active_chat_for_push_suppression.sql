@@ -13,8 +13,10 @@ BEGIN
 
   INSERT INTO public.active_conversations (user_id, conversation_id, updated_at)
   VALUES (auth.uid(), p_conversation_id, now())
-  ON CONFLICT (user_id, conversation_id)
-  DO UPDATE SET updated_at = EXCLUDED.updated_at;
+  ON CONFLICT (user_id)
+  DO UPDATE SET
+    conversation_id = EXCLUDED.conversation_id,
+    updated_at = EXCLUDED.updated_at;
 END;
 $$;
 
