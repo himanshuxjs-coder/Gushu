@@ -7,6 +7,11 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
+import android.net.Uri;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.media.AudioAttributes;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -53,6 +58,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Create the notification channel before Firebase can receive a push.
+        createGushuNotificationChannel();
 
         // 1. Let Capacitor initialize its bridge and WebView
         // After super.onCreate, this.bridge is available.
@@ -157,6 +165,31 @@ public class MainActivity extends BridgeActivity {
         });
 
         webView.setWebChromeClient(new BridgeWebChromeClient(bridge));
+    }
+
+    private void createGushuNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) return;
+
+        // Use a new channel ID so Android does not retain an older silent channel's settings.
+        NotificationChannel channel = new NotificationChannel(
+                "gushu-message-v9",
+                "Gushu Messages",
+                NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.setDescription("Incoming Gushu messages and alerts");
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        channel.enableVibration(true);
+
+        Uri soundUri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.gushu_notification);
+        AudioAttributes audioAttributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        channel.setSound(soundUri, audioAttributes);
+        manager.createNotificationChannel(channel);
     }
 
     private void checkAndRequestStartupPermissions() {
