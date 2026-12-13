@@ -60,6 +60,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
 
         // Create the notification channel before Firebase can receive a push.
+        // This also guarantees the custom raw WAV sound exists before FCM delivery.
         createGushuNotificationChannel();
 
         // 1. Let Capacitor initialize its bridge and WebView
