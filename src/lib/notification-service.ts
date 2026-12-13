@@ -265,7 +265,7 @@ async function registerPushNotifications(userId: string) {
 
     if (Capacitor.getPlatform() === "android") {
       await PushNotifications.createChannel({
-        id: "gushu-message-v6",
+        id: "gushu-message-v7",
         name: "Gushu Messages",
         description: "Incoming Gushu messages and alerts",
         importance: 5,
