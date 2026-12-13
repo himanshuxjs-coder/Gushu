@@ -232,6 +232,7 @@ function ChatPage() {
   });
 
   const settings = settingsQuery.data ?? null;
+  const hasSettings = !!settingsQuery.data;
   const isVerified = currentUserVerified.data?.verified ?? false;
 
   // A shared lock is a new security event even when this user had already
@@ -438,7 +439,7 @@ function ChatPage() {
     // Never run message catch-up for a locked/hidden chat. Also wait for the
     // initial messages query to settle; otherwise a cold entry can launch two
     // full latest-page requests at the same time.
-    if (!isChatVisible || !settingsQuery.data || isLocked || isHiddenLocked || !msgs.isFetched) return;
+    if (!isChatVisible || !hasSettings || isLocked || isHiddenLocked || !msgs.isFetched) return;
 
     let cancelled = false;
     setRefreshingOnEntry(true);
@@ -581,7 +582,7 @@ function ChatPage() {
       cancelled = true;
       if (syncNewMessagesRef.current === runSync) syncNewMessagesRef.current = null;
     };
-  }, [conversationId, hasSeenReceipt, isChatVisible, isLocked, isHiddenLocked, settingsQuery.data, msgs.isFetched, location.pathname, listMsgs, meId, queryClient, showNewMessagesSeparator]);
+  }, [conversationId, hasSeenReceipt, isChatVisible, isLocked, isHiddenLocked, hasSettings, msgs.isFetched, location.pathname, listMsgs, meId, queryClient, showNewMessagesSeparator]);
 
   // On bfcache restoration, reconcile through the same incremental cursor
   // path used by Realtime reconnects. Focus/online are already handled by the
