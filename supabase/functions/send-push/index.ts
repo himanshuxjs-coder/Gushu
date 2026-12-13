@@ -159,11 +159,6 @@ Deno.serve(async (req) => {
     }
 
     const { accessToken, projectId } = await getAccessToken();
-    const conversationId = payload.conversationId ?? payload.conversation_id;
-    const dataPayload = conversationId
-      ? { conversation_id: String(conversationId) }
-      : undefined;
-
     const response = await fetch(
       `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
       {
@@ -175,11 +170,12 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           message: {
             token,
+            // Keep lock-screen content private: never include sender, message,
+            // or conversation metadata in the notification payload.
             notification: {
-              title: typeof payload.title === "string" && payload.title.trim() ? payload.title : "Gushu",
-              body: typeof payload.body === "string" && payload.body.trim() ? payload.body : "Knock Knock 👀",
+              title: "Gushu",
+              body: "Knock Knock",
             },
-            ...(dataPayload ? { data: dataPayload } : {}),
             android: {
               priority: "HIGH",
               notification: {
