@@ -27,7 +27,7 @@ export const usePushNotifications = (userId: string | undefined) => {
 
         if (Capacitor.getPlatform() === 'android') {
           await PushNotifications.createChannel({
-            id: 'gushu-message-v10',
+            id: 'gushu-message-v9',
             name: 'Gushu Messages',
             description: 'Incoming Gushu messages and alerts',
             importance: 5,
