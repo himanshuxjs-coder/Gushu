@@ -104,7 +104,7 @@ export const listMessages = createServerFn({ method: "POST" })
       afterId: z.string().uuid().optional(),
       fromCreatedAt: z.string().datetime({ offset: true }).optional(),
       toCreatedAt: z.string().datetime({ offset: true }).optional(),
-      limit: z.number().int().min(1).max(100).optional(),
+      limit: z.number().int().min(1).max(300).optional(),
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
