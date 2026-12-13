@@ -1673,11 +1673,14 @@ function ChatPage() {
     return () => window.clearTimeout(timeout);
   }, [visibleMessages]);
 
-  // Smart auto-scroll: on first load jump to first unread, afterwards only
-  // auto-scroll if user is already near the bottom.
+  // Smart auto-scroll: wait until the initial message fetch AND entry
+  // catch-up have both settled before choosing the starting position. This
+  // prevents an empty/cache-only first render from consuming the one-time
+  // scroll and leaving the user somewhere other than the end of the chat.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || !msgs.data) return;
+    if (!initialScrollDoneRef.current && (msgs.isLoading || refreshingOnEntry)) return;
 
     // Build visible, non-expired list
     const visible = visibleMessages.filter((message: any) => !message.deleted_at);
