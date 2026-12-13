@@ -60,7 +60,7 @@ export type Message = {
 const DEFAULT_REACTIONS = ["❤️", "😂", "🔥", "👍", "😮", "😢"];
 
 function LinkifiedText({ text }: { text: string }) {
-  const urlPattern = /(https?:\/\/[^\s<>]+|www\.[^\s<>]+)/gi;
+  const urlPattern = /(https?:\/\/[^\s<>]+|ftp:\/\/[^\s<>]+|www\.[^\s<>]+|(?<![@\w])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s<>]*)?)/gi;
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -74,7 +74,7 @@ function LinkifiedText({ text }: { text: string }) {
       url = url.slice(0, -1);
     }
     if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
-    const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    const href = /^(https?|ftp):\/\//i.test(url) ? url : `https://${url}`;
     parts.push(
       <a key={`${match.index}-${url}`} href={href} target="_blank" rel="noopener noreferrer"
         className="break-all font-medium underline decoration-current/40 underline-offset-2 transition-colors hover:decoration-current"
