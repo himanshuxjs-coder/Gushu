@@ -385,6 +385,13 @@ export function Composer({
         if (!data || data.userId === meId) return;
         onTypingChangeRef.current?.(false);
       })
+      .on("broadcast", { event: "draft" }, (payload) => {
+        const data = payload.payload as { userId: string; text: string } | null;
+        if (!data || data.userId === meId || (other?.id && data.userId !== other.id)) return;
+        setOtherDraftText(data.text || "");
+        if (otherDraftExpiryRef.current) clearTimeout(otherDraftExpiryRef.current);
+        otherDraftExpiryRef.current = setTimeout(() => setOtherDraftText(""), 8000);
+      })
       .on("broadcast", { event: "draft-update" }, (payload) => {
         const data = payload.payload as { userId: string; text: string } | null;
         if (!data || data.userId === meId || (other?.id && data.userId !== other.id)) return;
