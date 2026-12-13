@@ -71,8 +71,8 @@ export async function showPrivacyNotification(
   if (!hasPermission) return null;
 
   try {
-    const notification = new Notification("Gushu", {
-      body: "Knock Knock",
+    const notification = new Notification("Knock Knock", {
+      body: "",
       requireInteraction: options?.requireInteraction ?? false,
       silent: false, // We're playing our own sound too
       renotify: true,
