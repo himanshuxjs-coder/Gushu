@@ -5,4 +5,5 @@
     <color name="colorAccent">#3B82F6</color>
     <color name="splashBackground">#0B0B13</color>
     <color name="textMute">#94A3B8</color>
+    <color name="notificationAccent">#C7F36B</color>
 </resources>
