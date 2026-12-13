@@ -1256,3 +1256,145 @@
     transform: none;
   }
 }
+
+/* Responsive visual refinement — restrained depth, stable sizing, low-cost motion. */
+@layer base {
+  html, body, #root {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  button, a, [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+.app-shell {
+  isolation: isolate;
+  min-width: 0;
+  max-width: 100%;
+  contain: layout paint;
+}
+
+.app-sidebar {
+  min-width: 0;
+  overscroll-behavior: contain;
+  background-color: var(--card);
+  border-color: color-mix(in srgb, var(--border), transparent 12%);
+}
+
+.app-sidebar-header {
+  flex: 0 0 auto;
+  padding-bottom: clamp(0.9rem, 2vw, 1.25rem);
+}
+
+.app-main-surface {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  contain: layout paint;
+}
+
+.conversation-row {
+  border-radius: 0;
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.conversation-row:active {
+  background-color: color-mix(in srgb, var(--brand-violet), var(--muted) 90%);
+}
+
+.conversation-row-active {
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--brand-violet), transparent 91%),
+      color-mix(in srgb, var(--muted), transparent 22%) 78%);
+}
+
+:where(button, a, [role="button"], input, textarea, select) {
+  transition-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .conversation-row:hover {
+    background-color: color-mix(in srgb, var(--muted), transparent 34%);
+  }
+
+  .app-sidebar .tactile-control:hover {
+    box-shadow: 0 5px 16px -12px var(--foreground);
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-sidebar {
+    width: clamp(292px, 25vw, 360px);
+    flex: 0 0 clamp(292px, 25vw, 360px);
+    box-shadow: 8px 0 32px -28px color-mix(in srgb, var(--foreground), transparent 55%);
+  }
+
+  .app-main-surface {
+    flex: 1 1 0%;
+    width: 0;
+  }
+
+  .app-sidebar-header {
+    padding-inline: 1.25rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell {
+    background-attachment: scroll;
+  }
+
+  .app-sidebar,
+  .app-main-surface {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .app-sidebar {
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .app-sidebar-header {
+    padding: max(0.85rem, env(safe-area-inset-top)) 1rem 0.9rem;
+  }
+
+  .mystery-countdown-placement {
+    padding-bottom: max(0.7rem, env(safe-area-inset-bottom));
+  }
+
+  .conversation-row {
+    min-height: 72px;
+    padding: 0.85rem 1rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .app-sidebar-header {
+    padding-inline: 0.75rem;
+  }
+
+  .conversation-row {
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce), (update: slow) {
+  .conversation-row,
+  .app-sidebar,
+  .app-main-surface {
+    transition: none !important;
+  }
+}
