@@ -59,6 +59,38 @@ export type Message = {
 
 const DEFAULT_REACTIONS = ["❤️", "😂", "🔥", "👍", "😮", "😢"];
 
+function LinkifiedText({ text }: { text: string }) {
+  const urlPattern = /(https?:\/\/[^\s<>]+|www\.[^\s<>]+)/gi;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = urlPattern.exec(text)) !== null) {
+    const raw = match[0];
+    let url = raw;
+    let trailing = "";
+    while (/[.,!?;:)]$/.test(url)) {
+      trailing = url.slice(-1) + trailing;
+      url = url.slice(0, -1);
+    }
+    if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
+    const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    parts.push(
+      <a key={`${match.index}-${url}`} href={href} target="_blank" rel="noopener noreferrer"
+        className="break-all font-medium underline decoration-current/40 underline-offset-2 transition-colors hover:decoration-current"
+        onClick={(event) => event.stopPropagation()}>
+        {url}
+      </a>,
+    );
+    if (trailing) parts.push(trailing);
+    lastIndex = match.index + raw.length;
+  }
+  if (lastIndex === 0) return <>{text}</>;
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex));
+  return <>{parts}</>;
+}
+
+
 export const MessageBubble = memo(function MessageBubble({
   m,
   mine,
@@ -524,7 +556,7 @@ export const MessageBubble = memo(function MessageBubble({
                     </div>
                   </div>
                 ) : (
-                  m.content && <p className="whitespace-pre-wrap break-all" style={{ overflowWrap: "anywhere" }}>{m.content}</p>
+                  m.content && <p className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]"><LinkifiedText text={m.content} /></p>
                 )}
 
                 {showSavedCube && (
