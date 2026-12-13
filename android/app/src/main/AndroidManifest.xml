@@ -42,7 +42,7 @@
             android:resource="@color/notificationAccent" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="gushu-message-v9" />
+            android:value="gushu-message-v10" />
     </application>
 
     <!-- Permissions -->
