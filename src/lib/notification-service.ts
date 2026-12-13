@@ -390,30 +390,24 @@ async function savePushToken(userId: string, token: string) {
     console.log("[Push] register_push_token result:", JSON.stringify({ data, error }));
 
     if (error || (Array.isArray(data) && data[0]?.success === false)) {
-      console.warn("[Push] register_push_token failed; trying refreshed RPC endpoint", error ?? data);
-      const fallback = await supabase.rpc("register_push_token_v2" as never, {
-        p_token: token,
-        p_device_type: Capacitor.getPlatform() === "ios" ? "ios" : "android",
-      } as never);
-      console.log("[Push] register_push_token_v2 result:", JSON.stringify(fallback));
-      if (fallback.error || (Array.isArray(fallback.data) && fallback.data[0]?.success === false)) {
-        console.warn("[Push] RPC fallback unavailable; trying authenticated token upsert");
-        const directRegistration = await supabase.from("user_push_tokens").upsert(
-          {
-            user_id: userId,
-            token,
-            device_type: Capacitor.getPlatform() === "ios" ? "ios" : "android",
-          },
-          { onConflict: "token" },
-        );
-        console.log(
-          "[Push] Direct user_push_tokens upsert result:",
-          JSON.stringify(directRegistration),
-        );
-        if (directRegistration.error) {
-          console.error("[Push] FCM token registration failed:", directRegistration.error);
-          return;
-        }
+      // The v2 RPC does not exist in production. Fall back directly to the
+      // table's real unique key (token) instead of making a guaranteed 404 call.
+      console.warn("[Push] register_push_token failed; trying authenticated token upsert", error ?? data);
+      const directRegistration = await supabase.from("user_push_tokens").upsert(
+        {
+          user_id: userId,
+          token,
+          device_type: Capacitor.getPlatform() === "ios" ? "ios" : "android",
+        },
+        { onConflict: "token" },
+      );
+      console.log(
+        "[Push] Direct user_push_tokens upsert result:",
+        JSON.stringify(directRegistration),
+      );
+      if (directRegistration.error) {
+        console.error("[Push] FCM token registration failed:", directRegistration.error);
+        return;
       }
     }
 
