@@ -1175,7 +1175,8 @@ export function Composer({
             onBlur?.();
             if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
             clearTypingStatus({ data: { conversationId } }).catch(() => {});
-            clearDraftBroadcast();
+            // Keep the remote draft preview while the composer loses focus.
+            // The draft is cleared only when sent, explicitly cleared, or the chat closes.
           }}
           onKeyDown={onKeyDown}
           rows={1}
