@@ -1043,11 +1043,19 @@ function ChatPage() {
           const previousTimer = pendingUploadTimersRef.current.get(data.uploadId);
           if (previousTimer) clearTimeout(previousTimer);
           const timer = setTimeout(() => {
-            setPendingUploads((current) => {
-              const next = { ...current };
-              delete next[data.uploadId];
-              return next;
-            });
+            const latestMessages = queryClient.getQueryData<any[]>(["messages", conversationId]) ?? [];
+            if (data.path && latestMessages.some((message) => message.media_path === data.path)) {
+              setPendingUploads((current) => {
+                const next = { ...current };
+                delete next[data.uploadId];
+                return next;
+              });
+            } else {
+              setPendingUploads((current) => ({
+                ...current,
+                [data.uploadId]: { ...current[data.uploadId], ...data, action: "failed", updatedAt: Date.now() },
+              }));
+            }
             pendingUploadTimersRef.current.delete(data.uploadId);
           }, 12000);
           pendingUploadTimersRef.current.set(data.uploadId, timer);
