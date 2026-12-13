@@ -376,6 +376,8 @@ export type Database = {
       };
       leave_conversation: { Args: { _conv: string }; Returns: boolean };
       purge_conversation: { Args: { _conv: string }; Returns: undefined };
+      set_active_conversation: { Args: { p_conversation_id: string }; Returns: undefined };
+      clear_active_conversation: { Args: { p_conversation_id: string }; Returns: undefined };
     };
     Enums: {
       app_role: "admin" | "user";
