@@ -152,7 +152,6 @@ export function Composer({
   meId,
   draftPreviewEnabled,
   onTypingChange,
-  onDraftChange,
   onUploadState,
 }: {
   conversationId: string;
@@ -165,7 +164,6 @@ export function Composer({
   meId: string;
   draftPreviewEnabled?: boolean;
   onTypingChange?: (isTyping: boolean) => void;
-  onDraftChange?: (text: string | null) => void;
   onUploadState?: (payload: LiveUploadMeta & { action: "start" | "progress" | "complete" | "cancelled" | "failed"; updatedAt: number }) => void;
 }) {
   const { setTextWithoutRender, clear: clearDraft, loaded: draftLoaded, textRef } = useDraft(conversationId);
