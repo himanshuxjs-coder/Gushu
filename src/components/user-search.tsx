@@ -73,7 +73,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
   // Warm the exact query keys used by the chat route while navigation starts.
   // Message history is never prefetched for a PIN-locked chat; hidden chats are
   // prefetched only after the secret code has been verified in this session.
-  const warmChat = useCallback((conversationId: string, verifiedHidden = false) => {
+  const warmChat = useCallback((conversationId: string, verifiedHidden = false, prefetchMessages = true) => {
     void Promise.all([
       queryClient.fetchQuery({
         queryKey: ["conversation", conversationId],
@@ -83,12 +83,14 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
       queryClient.fetchQuery({
         queryKey: ["conv-settings", conversationId],
         queryFn: () => getSettingsFn({ data: { conversationId } }),
-        staleTime: 0,
+        // Share the settings result with the route on the next navigation.
+        // The active chat still revalidates frequently for shared-lock changes.
+        staleTime: 10_000,
       }),
     ]).then(async ([, settings]) => {
       const pinLocked = !!settings?.is_locked && !!settings?.pin_hash;
       const secretLocked = !!settings?.is_hidden && !!settings?.secret_code_hash;
-      if (pinLocked || (secretLocked && !verifiedHidden)) return;
+      if (!prefetchMessages || pinLocked || (secretLocked && !verifiedHidden)) return;
 
       await queryClient.prefetchQuery({
         queryKey: ["messages", conversationId],
@@ -260,6 +262,10 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
             conversationId = created.id;
             retryConversationRef.current = { userId: user.id, conversationId };
           }
+
+          // Warm non-sensitive chat metadata/settings while the access check
+          // runs. Message history is still withheld until access is confirmed.
+          warmChat(conversationId, false, false);
 
           const access = await withTimeout(
             checkAccess({ data: { conversationId } }),
