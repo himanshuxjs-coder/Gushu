@@ -128,13 +128,49 @@ function AppShell() {
   useEffect(() => {
     const isChatRoute = /^\/app\/c\//.test(location.pathname);
     const match = location.pathname.match(/\/app\/c\/([^/?#]+)/);
+    const conversationId = match?.[1] ?? null;
     (window as Window & { __GUSHU_CHAT_OPEN__?: boolean }).__GUSHU_CHAT_OPEN__ = isChatRoute;
-    setActiveConversationId(match?.[1] ?? null);
+    setActiveConversationId(conversationId);
+
+    if (!meId || !conversationId) {
+      return () => {
+        (window as Window & { __GUSHU_CHAT_OPEN__?: boolean }).__GUSHU_CHAT_OPEN__ = false;
+        setActiveConversationId(null);
+      };
+    }
+
+    // Keep the server-side push trigger aware of the exact chat being viewed.
+    // A heartbeat is required because push delivery happens in Postgres, not in
+    // this browser tab; the trigger suppresses FCM while this row is fresh.
+    let disposed = false;
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+
+    const syncActiveConversation = async () => {
+      if (disposed) return;
+      if (document.visibilityState !== "visible") {
+        await supabase.rpc("clear_active_conversation", { p_conversation_id: conversationId });
+        return;
+      }
+      const { error } = await supabase.rpc("set_active_conversation", {
+        p_conversation_id: conversationId,
+      });
+      if (error) console.warn("[Notifications] Could not sync active chat:", error);
+    };
+
+    void syncActiveConversation();
+    heartbeatTimer = setInterval(() => void syncActiveConversation(), 15000);
+    const handleVisibility = () => void syncActiveConversation();
+    document.addEventListener("visibilitychange", handleVisibility);
+
     return () => {
+      disposed = true;
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      void supabase.rpc("clear_active_conversation", { p_conversation_id: conversationId });
       (window as Window & { __GUSHU_CHAT_OPEN__?: boolean }).__GUSHU_CHAT_OPEN__ = false;
       setActiveConversationId(null);
     };
-  }, [location.pathname]);
+  }, [location.pathname, meId]);
 
   useEffect(() => {
     if (!meId) return;
