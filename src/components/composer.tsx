@@ -198,18 +198,10 @@ export function Composer({
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastTypingSentRef = useRef<number>(0);
   const draftChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const draftSequenceRef = useRef(0);
-  const draftSessionIdRef = useRef(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  const lastDraftSequenceRef = useRef(new Map<string, { sessionId: string; seq: number }>());
-  const draftDebounceRef = useRef<NodeJS.Timeout | null>(null);
-  const draftAnimationFrameRef = useRef<number | null>(null);
   const textareaResizeFrameRef = useRef<number | null>(null);
-  const lastDraftTextRef = useRef<string>("");
   const onTypingChangeRef = useRef(onTypingChange);
-  const onDraftChangeRef = useRef(onDraftChange);
   useEffect(() => {
     onTypingChangeRef.current = onTypingChange;
-    onDraftChangeRef.current = onDraftChange;
   });
   const send = useServerFn(sendMessage);
   const createUpload = useServerFn(createMediaUpload);
@@ -672,7 +664,6 @@ export function Composer({
       setHasText(false);
     }
     scheduleTextareaResize();
-    clearDraftBroadcast();
     queryClient.setQueryData(queryKey, (old: any) => {
       const current = old ?? [];
       if (current.some((message: any) => message.id === optimisticId)) return current;
@@ -884,7 +875,7 @@ export function Composer({
       scheduleTextareaResize();
       handleTyping(boundedValue);
     },
-    [textRef, setTextWithoutRender, scheduleTextareaResize, handleTyping, broadcastDraft],
+    [textRef, setTextWithoutRender, scheduleTextareaResize, handleTyping],
   );
 
   const handleTextChange = useCallback(
