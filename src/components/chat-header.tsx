@@ -281,7 +281,7 @@ export function ChatHeader({
     try {
       await removeFn({ data: { conversationId } });
       toast.success("Removed from inbox");
-      navigate({ to: "/app" });
+      navigate({ to: "/app", replace: true });
     } catch (e: any) {
       toast.error(e?.message ?? "Remove failed");
     } finally {
@@ -367,7 +367,7 @@ export function ChatHeader({
               variant="ghost"
               size="icon"
               className="shrink-0 md:hidden"
-              onClick={() => navigate({ to: "/app" })}
+              onClick={() => navigate({ to: "/app", replace: true })}
             >
               <ArrowLeft className="size-4" />
             </Button>
@@ -384,7 +384,7 @@ export function ChatHeader({
                 variant="ghost"
                 size="icon"
                 className="shrink-0 md:hidden"
-                onClick={() => navigate({ to: "/app" })}
+                onClick={() => navigate({ to: "/app", replace: true })}
                 aria-label="Back to chats"
               >
                 <ArrowLeft className="size-4" />
