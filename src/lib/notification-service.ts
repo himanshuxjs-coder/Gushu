@@ -100,7 +100,7 @@ let pushVisibilityCleanup: (() => void) | null = null;
 
 // Force one fresh native FCM token on the next app launch after this fix.
 // This removes stale device tokens that FCM has already marked UNREGISTERED.
-const PUSH_TOKEN_REGISTRATION_VERSION = "2026-12-13-custom-sound-v8";
+const PUSH_TOKEN_REGISTRATION_VERSION = "2026-12-13-custom-sound-v9";
 
 export function setActiveConversationId(conversationId: string | null) {
   activeConversationId = conversationId;
@@ -265,7 +265,7 @@ async function registerPushNotifications(userId: string) {
 
     if (Capacitor.getPlatform() === "android") {
       await PushNotifications.createChannel({
-        id: "gushu-message-v8",
+        id: "gushu-message-v9",
         name: "Gushu Messages",
         description: "Incoming Gushu messages and alerts",
         importance: 5,
