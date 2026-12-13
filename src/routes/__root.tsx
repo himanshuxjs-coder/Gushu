@@ -105,11 +105,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       return;
     }
     const timer = window.setTimeout(() => {
-      if (isTransientLoadError) {
-      window.location.reload();
-      return;
-    }
-    void router.invalidate().catch(() => undefined).finally(reset);
+      void router.invalidate().catch(() => undefined).finally(reset);
     }, 650 * retryTimes.length);
 
     return () => window.clearTimeout(timer);
@@ -122,6 +118,10 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       sessionStorage.removeItem("gushu:transient-reload-at");
     } catch {
       // Storage can be unavailable in private browsing; manual retry still works.
+    }
+    if (isTransientLoadError) {
+      window.location.reload();
+      return;
     }
     void router.invalidate().catch(() => undefined).finally(reset);
   };
