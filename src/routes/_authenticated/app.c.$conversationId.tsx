@@ -14,7 +14,7 @@ import { PinDialog } from "@/components/pin-dialog";
 import { SecretCodeDialog } from "@/components/secret-code-dialog";
 import { DateSeparator, shouldShowSeparator } from "@/components/date-separator";
 import { expireMessage } from "@/lib/message-delete.functions";
-import { ArrowDown, Loader as Loader2, CircleAlert as AlertCircle, Lock, KeyRound, Image as ImageIcon, Video, FileText, UploadCloud } from "lucide-react";
+import { ArrowDown, Loader as Loader2, CircleAlert as AlertCircle, Lock, KeyRound, Image as ImageIcon, Video, FileText, UploadCloud, X } from "lucide-react";
 import { cn, mergeRealtimeMessage, mergeMessages } from "@/lib/utils";
 import { subscribeWithReconnect } from "@/lib/realtime-utils";
 import { useHiddenStore } from "@/lib/hidden-store";
@@ -51,8 +51,8 @@ const WALLPAPER_STYLE: Record<string, string> = {
   aurora: "",
 };
 
-const MESSAGE_PAGE_SIZE = 100;
-const OLDER_MESSAGES_PAGE_SIZE = 70;
+const MESSAGE_PAGE_SIZE = 300;
+const OLDER_MESSAGES_PAGE_SIZE = 100;
 
 type PendingMediaUpload = {
   uploadId: string;
@@ -62,7 +62,7 @@ type PendingMediaUpload = {
   size: number;
   path?: string;
   progress: number;
-  action: "start" | "progress" | "complete";
+  action: "start" | "progress" | "complete" | "failed";
   updatedAt: number;
 };
 
@@ -363,7 +363,7 @@ function ChatPage() {
           (message: any) => !message.is_optimistic && !message.send_failed,
         );
         const latestConfirmed = confirmedPrevious[confirmedPrevious.length - 1];
-        const isIncremental = Boolean(latestConfirmed);
+        const isIncremental = Boolean(latestConfirmed) && previous.length >= MESSAGE_PAGE_SIZE;
         let cursor = isIncremental ? latestConfirmed?.created_at : undefined;
         let cursorId = isIncremental ? latestConfirmed?.id : undefined;
         let incoming: any[] = [];
@@ -1019,11 +1019,10 @@ function ChatPage() {
           const timer = pendingUploadTimersRef.current.get(data.uploadId);
           if (timer) clearTimeout(timer);
           pendingUploadTimersRef.current.delete(data.uploadId);
-          setPendingUploads((current) => {
-            const next = { ...current };
-            delete next[data.uploadId];
-            return next;
-          });
+          setPendingUploads((current) => ({
+            ...current,
+            [data.uploadId]: { ...current[data.uploadId], ...data, action: "failed", updatedAt: Date.now() },
+          }));
           return;
         }
 
@@ -1055,14 +1054,22 @@ function ChatPage() {
           return;
         }
 
+        const updatedAt = data.updatedAt || Date.now();
         setPendingUploads((current) => ({
           ...current,
-          [data.uploadId]: {
-            ...current[data.uploadId],
-            ...data,
-            action: data.action === "start" ? "start" : "progress",
-          },
+          [data.uploadId]: { ...current[data.uploadId], ...data, updatedAt, action: data.action === "start" ? "start" : "progress" },
         }));
+        const previousTimer = pendingUploadTimersRef.current.get(data.uploadId);
+        if (previousTimer) clearTimeout(previousTimer);
+        const staleTimer = setTimeout(() => {
+          setPendingUploads((current) => {
+            const upload = current[data.uploadId];
+            if (!upload || upload.updatedAt !== updatedAt || upload.action === "complete" || upload.action === "failed") return current;
+            return { ...current, [data.uploadId]: { ...upload, action: "failed", updatedAt: Date.now() } };
+          });
+          pendingUploadTimersRef.current.delete(data.uploadId);
+        }, 25000);
+        pendingUploadTimersRef.current.set(data.uploadId, staleTimer);
       })
       .on(
         "postgres_changes",
@@ -2116,7 +2123,7 @@ function ChatPage() {
                 </div>
               </div>
             )}
-            {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && !isMobile && (
+            {(visibleMessageLimit < allVisibleMessages.length || pagination.data?.hasMoreOlder) && (
               <button
                 type="button"
                 onClick={() => void loadEarlierMessages()}
@@ -2235,27 +2242,30 @@ function ChatPage() {
                 const senderName = conv.data?.other?.display_name ?? conv.data?.other?.username ?? "Contact";
                 return (
                   <div key={upload.uploadId} className="flex w-full justify-start py-1 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                    <div className="w-[min(82%,22rem)] rounded-2xl rounded-tl-md border border-violet-400/25 bg-violet-500/[0.07] px-3.5 py-3 shadow-[0_0_18px_rgba(168,85,247,0.10)] transition-all duration-300 ease-out">
+                    <div className={cn("w-[min(82%,22rem)] rounded-2xl rounded-tl-md border px-3.5 py-3 transition-all duration-300 ease-out", upload.action === "failed" ? "border-red-400/25 bg-red-500/[0.06]" : "border-violet-400/25 bg-violet-500/[0.07] shadow-[0_0_18px_rgba(168,85,247,0.10)]")}>
                       <div className="flex items-center gap-2.5">
-                        <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-400 ring-1 ring-violet-400/20">
+                        <div className={cn("grid size-9 shrink-0 place-items-center rounded-xl ring-1", upload.action === "failed" ? "bg-red-500/10 text-red-400 ring-red-400/20" : "bg-violet-500/15 text-violet-400 ring-violet-400/20")}>
                           <MediaIcon className="size-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-foreground">{senderName} is uploading a {mediaKind}</p>
+                          <p className="truncate text-xs font-semibold text-foreground">{upload.action === "failed" ? "Upload failed" : `${senderName} is uploading a ${mediaKind}`}</p>
                           <p className="truncate text-[11px] text-muted-foreground">{upload.fileName} · {sizeLabel}</p>
                         </div>
-                        <span className="shrink-0 text-xs font-bold tabular-nums text-violet-400">{upload.progress}%</span>
+                        {upload.action === "failed" ? (
+                          <button type="button" onClick={() => setPendingUploads((current) => { const next = { ...current }; delete next[upload.uploadId]; return next; })} className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-400" aria-label="Dismiss failed upload" title="Remove">
+                            <X className="size-4" />
+                          </button>
+                        ) : <span className="shrink-0 text-xs font-bold tabular-nums text-violet-400">{upload.progress}%</span>}
                       </div>
-                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-violet-500/15">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-violet-500 via-purple-400 to-fuchsia-300 shadow-[0_0_8px_rgba(192,132,252,0.95),0_0_16px_rgba(168,85,247,0.65)] transition-[width] duration-300 ease-out"
-                          style={{ width: upload.progress + "%" }}
-                        />
-                      </div>
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-violet-300/80">
-                        <UploadCloud className="size-3" />
-                        <span>{upload.action === "complete" ? "Preparing media…" : "Uploading · updates live"}</span>
-                      </div>
+                      {upload.action !== "failed" && <>
+                        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-violet-500/15">
+                          <div className="h-full rounded-full bg-gradient-to-r from-violet-500 via-purple-400 to-fuchsia-300 transition-[width] duration-300 ease-out" style={{ width: upload.progress + "%" }} />
+                        </div>
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-violet-300/80">
+                          <UploadCloud className="size-3" />
+                          <span>{upload.action === "complete" ? "Preparing media…" : "Uploading · updates live"}</span>
+                        </div>
+                      </>}
                     </div>
                   </div>
                 );
