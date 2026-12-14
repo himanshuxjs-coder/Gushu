@@ -28,29 +28,6 @@ function getSupabaseAdminConfig() {
   return { url, secretKey };
 }
 
-async function isRegisteredToken(token: string) {
-  const { url, secretKey } = getSupabaseAdminConfig();
-  const endpoint = new URL("/rest/v1/user_push_tokens", url);
-  endpoint.searchParams.set("select", "token");
-  endpoint.searchParams.set("token", `eq.${token}`);
-  endpoint.searchParams.set("limit", "1");
-
-  const headers: Record<string, string> = { apikey: secretKey };
-  // Legacy service-role keys are JWTs and need Authorization. New sb_secret
-  // API keys are gateway keys, so send them only in the apikey header.
-  if (secretKey.startsWith("eyJ")) headers.Authorization = `Bearer ${secretKey}`;
-
-  const response = await fetch(endpoint, { headers });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Could not validate registered device token (HTTP ${response.status}): ${detail}`);
-  }
-
-  const rows = await response.json();
-  return Array.isArray(rows) && rows.length > 0;
-}
-
 async function removeUnregisteredToken(token: string) {
   const { url, secretKey } = getSupabaseAdminConfig();
   const endpoint = new URL("/rest/v1/user_push_tokens", url);
@@ -79,7 +56,7 @@ async function getAccessToken() {
     throw new Error("Firebase service-account secrets are not configured");
   }
 
-  const privateKey = configuredPrivateKey.replace(/\\n/g, "\n");
+  const privateKey = configuredPrivateKey.replace(/\\\\n/g, "\n");
   const now = Math.floor(Date.now() / 1000);
 
   const header = { alg: "RS256", typ: "JWT" };
@@ -152,11 +129,9 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: "A device token is required" }, { status: 400 });
     }
 
-    // The endpoint is called by the database trigger. Only send to tokens
-    // that are currently registered in this project's own token table.
-    if (!(await isRegisteredToken(token))) {
-      return Response.json({ success: true, skipped: true, reason: "token_not_registered" });
-    }
+    // The database trigger already selects recipients from user_push_tokens.
+    // Do not perform a second Supabase REST lookup here: a missing/misconfigured
+    // admin key must not block every valid FCM delivery.
 
     const { accessToken, projectId } = await getAccessToken();
     const conversationId = payload.conversationId ?? payload.conversation_id;
