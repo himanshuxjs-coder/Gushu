@@ -570,7 +570,7 @@ function SettingsPage() {
                           <span className="min-w-0 break-words">Signed in {new Date(session.loginDate).toLocaleString()}</span>
                         </p>
                         <p className="mt-1 hidden items-start gap-1.5 text-[10px] leading-4 text-muted-foreground sm:flex">
-                          <MapPin className="mt-0.5 size-3 shrink-0" />
+                          <span className="shrink-0 text-[9px] font-semibold">IP</span>
                           <span className="min-w-0 break-all">IP: {session.ipAddress || "Not available"}</span>
                         </p>
                         
@@ -579,18 +579,7 @@ function SettingsPage() {
                     </div>
 
                     <div className={cn("mt-2 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 sm:mt-3 sm:flex sm:flex-wrap sm:items-center", isExpanded ? "grid" : "hidden sm:flex")}>
-                                            <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-10 w-full gap-1.5 rounded-xl text-[10px] sm:h-9 sm:w-auto sm:flex-none"
-                          onClick={updateGpsLocation}
-                          disabled={gpsBusy}
-                        >
-                          {gpsBusy ? <Loader2 className="size-3.5 animate-spin" /> : <MapPin className="size-3.5" />}
-                          {gpsBusy ? "Getting location…" : session.latitude != null ? "Update latest location" : "Retry location"}
-                        </Button>
-                      )}
-                      <Button
+<Button
                         size="sm"
                         variant="ghost"
                         className="h-10 w-full gap-1.5 rounded-xl px-3 text-[10px] sm:h-9 sm:w-auto sm:flex-none"
