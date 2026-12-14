@@ -242,6 +242,7 @@ function SettingsPage() {
             Joined {new Date(me.created_at).toLocaleDateString()} · @{me.username}
             {me.verified && " · verified"}
           </p>
+          </div>
         </div>
 
         <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
