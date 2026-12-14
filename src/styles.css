@@ -1256,3 +1256,56 @@
     transform: none;
   }
 }
+
+/* Responsive interaction feedback: visible, quick and inexpensive to render. */
+@layer base {
+  :where(button, [role="button"], a, input[type="button"], input[type="submit"]) {
+    transition:
+      scale 110ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease,
+      color 140ms ease;
+  }
+
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):active {
+    scale: 0.96;
+  }
+
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):disabled,
+  :where(button, [role="button"], input[type="button"], input[type="submit"])[aria-disabled="true"] {
+    scale: 1;
+  }
+
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):focus-visible {
+    outline-offset: 3px;
+  }
+}
+
+/* Avoid permanent compositor promotion on every list row. */
+.interactive-row {
+  will-change: auto;
+  transform: none;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):not(:disabled):hover {
+    scale: 1.015;
+  }
+}
+
+/* Fixed backgrounds can hitch while scrolling on mobile GPUs. */
+.app-shell {
+  background-attachment: scroll;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"], a, input[type="button"], input[type="submit"]) {
+    transition: none !important;
+  }
+
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):active {
+    scale: 1;
+  }
+}
