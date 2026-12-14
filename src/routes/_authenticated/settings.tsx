@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader as Loader2, Upload, Trash2, Shield, EyeOff, Lock, LogOut, Smartphone, MonitorCheck, MapPin, Clock3, MoreVertical, ChevronDown } from "lucide-react";
+import { ArrowLeft, Loader as Loader2, Upload, Trash2, Shield, EyeOff, Lock, LogOut, Smartphone, MonitorCheck, MapPin, Clock3, ChevronDown, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -164,40 +164,69 @@ function SettingsPage() {
     ),
   }));
 
-  function updateGpsLocation() {
-    if (!navigator.geolocation) {
-      toast.error("GPS location isn't available in this browser");
+  async function updateGpsLocation() {
+    if (typeof window === "undefined" || !window.isSecureContext) {
+      toast.error("Location needs a secure HTTPS connection. Open Gushu using its HTTPS address.");
       return;
     }
+    if (!navigator.geolocation) {
+      toast.error("This browser or in-app webview doesn't provide location access.");
+      return;
+    }
+
+    const requestPosition = (options: PositionOptions) =>
+      new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, options);
+      });
+
     setGpsBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const { error } = await supabase.rpc(
-            "save_my_session_location" as any,
-            {
-              p_latitude: position.coords.latitude,
-              p_longitude: position.coords.longitude,
-              p_accuracy_m: position.coords.accuracy,
-            } as any,
-          );
-          if (error) throw error;
-          toast.success("GPS location updated for this session");
-          await loadSessions();
-        } catch (error: any) {
-          toast.error(error?.message ?? "Couldn't save GPS location");
-        } finally {
-          setGpsBusy(false);
-        }
-      },
-      (error) => {
-        toast.error(error.code === error.PERMISSION_DENIED
-          ? "Location permission wasn't granted. You can change it in device or browser settings."
-          : "Couldn't get your location. Check that location services are enabled.");
-        setGpsBusy(false);
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-    );
+    try {
+      let position: GeolocationPosition;
+      try {
+        position = await requestPosition({
+          enableHighAccuracy: true,
+          timeout: 22000,
+          maximumAge: 0,
+        });
+      } catch (firstError: any) {
+        // If satellite-level accuracy is unavailable, allow the device/browser's
+        // network-assisted location provider to return a usable position.
+        if (firstError?.code === 1) throw firstError;
+        position = await requestPosition({
+          enableHighAccuracy: false,
+          timeout: 18000,
+          maximumAge: 0,
+        });
+      }
+
+      const { data, error } = await supabase.rpc(
+        "save_my_session_location" as any,
+        {
+          p_latitude: position.coords.latitude,
+          p_longitude: position.coords.longitude,
+          p_accuracy_m: position.coords.accuracy,
+        } as any,
+      );
+      if (error) throw error;
+      if (data !== true) {
+        throw new Error("Location was detected, but Gushu couldn't attach it to this login session. Sign in again and retry.");
+      }
+
+      toast.success("Location saved for this device");
+      await loadSessions();
+    } catch (error: any) {
+      if (error?.code === 1) {
+        toast.error("Location permission is blocked. Allow location for Gushu in your browser or device settings, then retry.");
+      } else if (error?.code === 2) {
+        toast.error("Your device couldn't determine a location. Turn on Location Services and try again.");
+      } else if (error?.code === 3) {
+        toast.error("Location request timed out. Move near a window or retry with Location Services enabled.");
+      } else {
+        toast.error(error?.message ?? "Couldn't get or save your location.");
+      }
+    } finally {
+      setGpsBusy(false);
+    }
   }
 
   async function logoutDevice(device: any) {
@@ -560,101 +589,142 @@ function SettingsPage() {
                   <div
                     key={device.key}
                     className={cn(
-                      "flex flex-col gap-3 rounded-xl border border-border/80 bg-background/60 p-3.5",
+                      "overflow-hidden rounded-2xl border border-border/80 bg-background/70 p-3 shadow-sm sm:p-4",
                       session.current && "border-primary/30 ring-1 ring-primary/15",
                     )}
                   >
                     <div className="flex min-w-0 items-start gap-3">
-                      <div className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-muted">
+                      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary">
                         {session.device === "Mobile"
-                          ? <Smartphone className="size-4 text-muted-foreground" />
-                          : <MonitorCheck className="size-4 text-muted-foreground" />}
+                          ? <Smartphone className="size-[18px]" />
+                          : <MonitorCheck className="size-[18px]" />}
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-xs font-semibold">{session.browser} · {session.os}</p>
-                          {session.current && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">This device</span>}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-xs font-semibold leading-5">{session.browser} · {session.os}</p>
+                          {session.current && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">THIS DEVICE</span>}
                           <span className={cn(
-                            "rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider",
+                            "rounded-full px-2 py-0.5 text-[9px] font-bold",
                             session.active
                               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                               : "bg-muted text-muted-foreground",
-                          )}>{session.active ? "Active" : "Signed out"}</span>
+                          )}>{session.active ? "ACTIVE" : "SIGNED OUT"}</span>
                         </div>
-                        <p className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <p className="mt-1 flex items-center gap-1.5 text-[10px] leading-4 text-muted-foreground">
                           <Clock3 className="size-3 shrink-0" />
-                          Signed in {new Date(session.loginDate).toLocaleString()}
-                          {session.active && session.lastSeen && <> · Last refreshed {new Date(session.lastSeen).toLocaleString()}</>}
+                          <span className="min-w-0 break-words">Signed in {new Date(session.loginDate).toLocaleString()}</span>
                         </p>
-                        <p className="mt-1 flex items-center gap-1.5 break-all text-[10px] text-muted-foreground">
-                          <MapPin className="size-3 shrink-0" />
-                          Network IP: {session.ipAddress || "Not available"}
+                        <p className="mt-1 flex items-start gap-1.5 text-[10px] leading-4 text-muted-foreground">
+                          <MapPin className="mt-0.5 size-3 shrink-0" />
+                          <span className="min-w-0 break-all">IP: {session.ipAddress || "Not available"}</span>
                         </p>
-                        <p className="mt-1 flex items-start gap-1.5 break-all text-[10px] text-muted-foreground">
-                          <MapPin className="mt-0.5 size-3 shrink-0 text-primary" />
-                          {session.latitude != null && session.longitude != null
-                            ? <>GPS: {Number(session.latitude).toFixed(5)}, {Number(session.longitude).toFixed(5)}
-                                {session.accuracy != null && <> · ±{Math.round(session.accuracy)} m</>}
-                                {session.locationCapturedAt && <> · Captured {new Date(session.locationCapturedAt).toLocaleString()}</>}
-                              </>
-                            : "GPS location: Not shared"}
-                        </p>
+                        <div className="mt-2 rounded-xl border border-border/70 bg-muted/25 p-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="flex items-center gap-1.5 text-[10px] font-semibold">
+                              <MapPin className="size-3.5 text-primary" /> Device location
+                            </p>
+                            {session.latitude != null && session.longitude != null ? (
+                              <a
+                                href={`https://www.google.com/maps?q=${session.latitude},${session.longitude}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-primary hover:bg-primary/10"
+                              >
+                                Open in Maps <ExternalLink className="size-3" />
+                              </a>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground">Not shared</span>
+                            )}
+                          </div>
+                          {session.latitude != null && session.longitude != null ? (
+                            <>
+                              <p className="mt-1 break-all text-[10px] leading-4 text-muted-foreground">
+                                {Number(session.latitude).toFixed(6)}, {Number(session.longitude).toFixed(6)}
+                                {session.accuracy != null && <> · accuracy ±{Math.round(session.accuracy)} m</>}
+                              </p>
+                              {session.locationCapturedAt && <p className="mt-1 text-[9px] text-muted-foreground">Captured {new Date(session.locationCapturedAt).toLocaleString()}</p>}
+                            </>
+                          ) : (
+                            <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
+                              Location hasn't been shared for this sign-in.
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1 self-end sm:self-center">
-                      {device.active && (
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+                      {session.current && session.active && (
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-8 gap-1.5 border-destructive/25 px-2.5 text-[10px] text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
-                          onClick={() => logoutDevice(device)}
-                          disabled={sessionActionBusy !== null}
+                          className="h-9 flex-1 gap-1.5 rounded-xl text-[10px] sm:flex-none"
+                          onClick={updateGpsLocation}
+                          disabled={gpsBusy}
                         >
-                          {sessionActionBusy === device.key
-                            ? <Loader2 className="size-3 animate-spin" />
-                            : <LogOut className="size-3" />}
-                          Log out
+                          {gpsBusy ? <Loader2 className="size-3.5 animate-spin" /> : <MapPin className="size-3.5" />}
+                          {gpsBusy ? "Getting location…" : session.latitude != null ? "Update location" : "Share location"}
                         </Button>
                       )}
                       <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-8 rounded-lg"
-                        aria-label={isExpanded ? "Hide sign-in history" : "Show sign-in history"}
-                        onClick={() => setExpandedDevice(isExpanded ? null : device.key)}
-                      >
-                        <MoreVertical className="size-4" />
-                      </Button>
-                      <Button
                         size="sm"
                         variant="ghost"
-                        className="h-8 gap-1 px-2 text-[10px]"
+                        className="h-9 flex-1 gap-1.5 rounded-xl px-3 text-[10px] sm:flex-none"
                         onClick={() => setExpandedDevice(isExpanded ? null : device.key)}
                       >
                         {device.sessions.length} sign-ins
                         <ChevronDown className={cn("size-3 transition-transform", isExpanded && "rotate-180")} />
                       </Button>
+                      {device.active && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-9 flex-1 gap-1.5 rounded-xl border-destructive/25 px-3 text-[10px] text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive sm:flex-none"
+                          onClick={() => logoutDevice(device)}
+                          disabled={sessionActionBusy !== null}
+                        >
+                          {sessionActionBusy === device.key
+                            ? <Loader2 className="size-3.5 animate-spin" />
+                            : <LogOut className="size-3.5" />}
+                          Log out
+                        </Button>
+                      )}
                     </div>
+
                     {isExpanded && (
                       <div className="mt-3 space-y-2 border-t border-border/70 pt-3">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Sign-in history for this device</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Sign-in history</p>
+                          <span className="text-[9px] text-muted-foreground">{device.sessions.length} records</span>
+                        </div>
                         {device.sessions.map((entry: any) => (
-                          <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-2">
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-medium">{new Date(entry.loginDate).toLocaleString()}</p>
-                              <p className="mt-0.5 text-[10px] text-muted-foreground">
-                                {entry.active ? "Active session" : "Signed out"}
-                                {entry.current ? " · This device" : ""}
-                                {entry.ipAddress ? ` · IP ${entry.ipAddress}` : ""}
-                              </p>
-                              {entry.latitude != null && entry.longitude != null && (
-                                <p className="mt-0.5 text-[10px] text-muted-foreground">
-                                  GPS: {Number(entry.latitude).toFixed(5)}, {Number(entry.longitude).toFixed(5)}
+                          <div key={entry.id} className="rounded-xl border border-border/60 bg-muted/20 p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-[11px] font-semibold">{new Date(entry.loginDate).toLocaleString()}</p>
+                              <span className={cn(
+                                "rounded-full px-2 py-1 text-[9px] font-bold",
+                                entry.active ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground",
+                              )}>{entry.current ? "THIS DEVICE" : entry.active ? "ACTIVE" : "SIGNED OUT"}</span>
+                            </div>
+                            <p className="mt-1 break-all text-[10px] leading-4 text-muted-foreground">IP: {entry.ipAddress || "Not available"}</p>
+                            {entry.latitude != null && entry.longitude != null ? (
+                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                <p className="break-all text-[10px] leading-4 text-muted-foreground">
+                                  {Number(entry.latitude).toFixed(6)}, {Number(entry.longitude).toFixed(6)}
                                   {entry.accuracy != null ? ` · ±${Math.round(entry.accuracy)} m` : ""}
                                 </p>
-                              )}
-                            </div>
-
+                                <a
+                                  href={`https://www.google.com/maps?q=${entry.latitude},${entry.longitude}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-primary hover:bg-primary/10"
+                                >
+                                  Maps <ExternalLink className="size-3" />
+                                </a>
+                              </div>
+                            ) : (
+                              <p className="mt-1 text-[10px] text-muted-foreground">No location saved for this sign-in.</p>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -668,19 +738,9 @@ function SettingsPage() {
                 Network IP is not GPS. VPNs, mobile carriers and shared networks can make the apparent location inaccurate.
                 Device grouping now uses a persistent ID for this browser/app installation. Sessions created before this update may still be grouped by browser details until that device opens Settings again.
               </p>
-              <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
-                GPS is requested only after you choose to share it, and is captured once for this sign-in. Gushu does not track location in the background.
+              <p className="mt-3 rounded-xl bg-muted/35 px-3 py-2.5 text-[10px] leading-5 text-muted-foreground">
+                Location is requested only when you tap Share location. Your browser or device will show its own permission prompt. Gushu saves one location for the current sign-in only; it does not track location in the background. Accuracy depends on the device's available GPS, Wi-Fi and network signals.
               </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-3 mr-2 gap-1.5"
-                onClick={updateGpsLocation}
-                disabled={gpsBusy}
-              >
-                {gpsBusy ? <Loader2 className="size-3.5 animate-spin" /> : <MapPin className="size-3.5" />}
-                {gpsBusy ? "Getting location…" : "Update this device's GPS"}
-              </Button>
               <Button
                 size="sm"
                 variant="outline"
