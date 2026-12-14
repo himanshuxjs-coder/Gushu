@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { initializePushNotifications } from "@/lib/notification-service";
 import { flushPendingTextMessages } from "@/lib/message-outbox";
 import { writeCachedMessages, type LocalChatMessage } from "@/lib/local-chat-cache";
+import { getAccuratePosition } from "@/lib/accurate-geolocation";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -127,26 +128,9 @@ function AuthenticatedLayout() {
           // Continue for this mount if local storage is unavailable.
         }
 
-        const requestPosition = (options: PositionOptions) =>
-          new Promise<GeolocationPosition>((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, options);
-          });
-
-        let position: GeolocationPosition;
-        try {
-          position = await requestPosition({
-            enableHighAccuracy: true,
-            timeout: 16000,
-            maximumAge: 0,
-          });
-        } catch (firstError: any) {
-          if (firstError?.code === 1) throw firstError;
-          position = await requestPosition({
-            enableHighAccuracy: false,
-            timeout: 12000,
-            maximumAge: 0,
-          });
-        }
+        // Wait for the best available GPS fix; do not downgrade to a fast,
+        // coarse network estimate that can point to the wrong area.
+        const position = await getAccuratePosition();
 
         if (cancelled) return;
         const { data: saved, error: saveError } = await supabase.rpc(
