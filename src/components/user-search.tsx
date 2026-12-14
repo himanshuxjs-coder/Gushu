@@ -83,7 +83,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
       queryClient.fetchQuery({
         queryKey: ["conv-settings", conversationId],
         queryFn: () => getSettingsFn({ data: { conversationId } }),
-        staleTime: 0,
+        staleTime: 10_000,
       }),
     ]).then(async ([, settings]) => {
       const pinLocked = !!settings?.is_locked && !!settings?.pin_hash;
@@ -189,7 +189,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
             .catch(() => {
               // Keep normal people search usable if hidden-code lookup fails.
             });
-        }, 70);
+        }, 180);
       }
     }
 
@@ -215,7 +215,7 @@ export function UserSearch({ directory }: { directory: R[] | null }) {
       } finally {
         if (requestId === requestIdRef.current) setLoading(false);
       }
-    }, 160);
+    }, 110);
 
     return () => {
       clearTimeout(timer);
