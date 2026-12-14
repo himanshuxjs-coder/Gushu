@@ -501,10 +501,8 @@ function AppShell() {
                 </span>
               </Button>
               <ThemeToggle />
-              <Link to="/settings">
-                <Button variant="ghost" size="icon" aria-label="Settings" className="tactile-control text-muted-foreground hover:text-foreground hover:bg-muted">
-                  <SettingsIcon className="size-4" />
-                </Button>
+              <Link to="/settings" aria-label="Settings" title="Settings" className="tactile-control grid size-10 shrink-0 place-items-center rounded-xl border border-border/70 bg-card/70 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-foreground active:scale-95">
+                <SettingsIcon className="size-4" />
               </Link>
               {isAdminQ.data?.admin && (
                 <Link to="/admin">
