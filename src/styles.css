@@ -75,14 +75,15 @@
   --onyx-900: oklch(0.96 0.006 270);
   --onyx-800: oklch(0.93 0.008 270);
   --gold-400: oklch(0.75 0.14 85);
-  --brand-violet: oklch(0.55 0.19 295);
+  --brand-violet: oklch(0.58 0.2 295);
+  --brand-violet: oklch(0.58 0.2 295);
   --brand-blue: oklch(0.6 0.18 245);
-  --background: oklch(0.985 0.006 270); /* Soft neutral canvas */
-  --foreground: oklch(0.22 0.015 270); /* High-contrast charcoal */
-  --card: oklch(0.998 0.002 270);
-  --card-foreground: oklch(0.22 0.015 270);
-  --popover: oklch(0.998 0.002 270);
-  --popover-foreground: oklch(0.22 0.015 270);
+  --background: oklch(1 0 0); /* Pure white background */
+  --foreground: oklch(0.2 0.015 270); /* Deep charcoal */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.015 270);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.015 270);
   --primary: oklch(0.25 0.02 270); /* Sophisticated primary */
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.96 0.006 270);
@@ -112,45 +113,45 @@
 }
 
 .dark {
-  /* Dark theme — balanced graphite surfaces with restrained violet accents */
-  --onyx-950: oklch(0.115 0.008 270);
-  --onyx-900: oklch(0.155 0.009 270);
-  --onyx-800: oklch(0.205 0.01 270);
-  --gold-400: oklch(0.78 0.13 86);
-  --brand-violet: oklch(0.72 0.17 292);
-  --brand-blue: oklch(0.74 0.13 245);
-  --background: oklch(0.145 0.009 270);
-  --foreground: oklch(0.94 0.006 270);
-  --card: oklch(0.185 0.01 270);
-  --card-foreground: oklch(0.93 0.006 270);
-  --popover: oklch(0.205 0.01 270);
-  --popover-foreground: oklch(0.94 0.006 270);
-  --primary: oklch(0.91 0.008 270);
-  --primary-foreground: oklch(0.16 0.01 270);
-  --secondary: oklch(0.235 0.012 270);
-  --secondary-foreground: oklch(0.91 0.008 270);
-  --muted: oklch(0.225 0.01 270);
-  --muted-foreground: oklch(0.7 0.012 270);
-  --accent: oklch(0.29 0.035 292);
-  --accent-foreground: oklch(0.94 0.01 292);
-  --destructive: oklch(0.66 0.19 25);
-  --destructive-foreground: oklch(0.98 0.004 270);
-  --border: oklch(1 0 0 / 11%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.72 0.17 292);
-  --chart-1: oklch(0.72 0.17 292);
-  --chart-2: oklch(0.74 0.13 245);
-  --chart-3: oklch(0.78 0.13 86);
-  --chart-4: oklch(0.7 0.15 160);
-  --chart-5: oklch(0.72 0.16 32);
-  --sidebar: oklch(0.165 0.01 270);
-  --sidebar-foreground: oklch(0.93 0.006 270);
-  --sidebar-primary: oklch(0.72 0.17 292);
-  --sidebar-primary-foreground: oklch(0.98 0.004 270);
-  --sidebar-accent: oklch(0.235 0.018 280);
-  --sidebar-accent-foreground: oklch(0.92 0.008 270);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.72 0.17 292);
+  /* Dark theme — Obsidian Monolith */
+  --onyx-950: oklch(0.13 0.005 270);
+  --onyx-900: oklch(0.17 0.005 270);
+  --onyx-800: oklch(0.22 0.006 270);
+  --gold-400: oklch(0.82 0.17 85);
+  --brand-violet: oklch(0.7 0.23 295);
+  --brand-blue: oklch(0.72 0.2 245);
+  --background: oklch(0.13 0.005 270);
+  --foreground: oklch(0.92 0.005 270);
+  --card: oklch(0.17 0.005 270);
+  --card-foreground: oklch(0.92 0.005 270);
+  --popover: oklch(0.17 0.005 270);
+  --popover-foreground: oklch(0.92 0.005 270);
+  --primary: oklch(0.92 0.005 270);
+  --primary-foreground: oklch(0.13 0.005 270);
+  --secondary: oklch(0.22 0.006 270);
+  --secondary-foreground: oklch(0.92 0.005 270);
+  --muted: oklch(0.22 0.006 270);
+  --muted-foreground: oklch(0.62 0.01 270);
+  --accent: oklch(0.22 0.006 270);
+  --accent-foreground: oklch(0.92 0.005 270);
+  --destructive: oklch(0.62 0.22 25);
+  --destructive-foreground: oklch(0.985 0.002 270);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 10%);
+  --ring: oklch(0.7 0.23 295);
+  --chart-1: oklch(0.7 0.23 295);
+  --chart-2: oklch(0.72 0.2 245);
+  --chart-3: oklch(0.82 0.17 85);
+  --chart-4: oklch(0.65 0.18 160);
+  --chart-5: oklch(0.72 0.2 30);
+  --sidebar: oklch(0.155 0.005 270);
+  --sidebar-foreground: oklch(0.92 0.005 270);
+  --sidebar-primary: oklch(0.7 0.23 295);
+  --sidebar-primary-foreground: oklch(0.985 0.002 270);
+  --sidebar-accent: oklch(0.22 0.006 270);
+  --sidebar-accent-foreground: oklch(0.92 0.005 270);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.7 0.23 295);
 
   /* Subtle dark mode noise */
   --bg-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
@@ -533,10 +534,12 @@
 }
 
 @utility interactive-row {
+  transform: translateZ(0);
   transition: transform var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
+  will-change: transform;
 
   &:hover {
-    transform: translateX(2px);
+    transform: translateX(3px);
   }
 }
 
@@ -1252,86 +1255,4 @@
   .mystery-countdown-cell:hover {
     transform: none;
   }
-}
-
-
-/* Light-mode contrast and low-end device rendering refinements. */
-:root {
-  color-scheme: light;
-  --border: oklch(0.9 0.008 270);
-  --input: oklch(0.9 0.008 270);
-  --muted: oklch(0.955 0.006 270);
-  --muted-foreground: oklch(0.46 0.014 270);
-  --sidebar: oklch(0.978 0.004 270);
-  --sidebar-border: oklch(0.9 0.008 270);
-}
-
-.dark {
-  color-scheme: dark;
-}
-
-@media (max-width: 768px) {
-  .app-shell {
-    background-attachment: scroll;
-  }
-}
-
-/* Avoid promoting every interactive list row to its own compositor layer. */
-@media (hover: none) {
-  .interactive-row {
-    transform: none !important;
-  }
-}
-
-
-/* Keep patterned chat wallpapers visible in both themes without harsh contrast. */
-:root .chat-wallpaper[data-wallpaper="grid"] {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--foreground), transparent 91%) 1px, transparent 1px);
-}
-:root .chat-wallpaper[data-wallpaper="dots"] {
-  background-image: radial-gradient(color-mix(in srgb, var(--foreground), transparent 88%) 1px, transparent 1px);
-}
-.dark .chat-wallpaper[data-wallpaper="grid"] {
-  background-image: radial-gradient(circle, rgb(255 255 255 / 0.07) 1px, transparent 1px);
-}
-.dark .chat-wallpaper[data-wallpaper="dots"] {
-  background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1px);
-}
-
-
-/* Dark-mode surface harmonization: remove overly bright hard-coded light surfaces. */
-.dark .chat-header-shell,
-.dark .composer-shell {
-  border-color: color-mix(in srgb, var(--border), transparent 12%);
-}
-.dark .app-sidebar,
-.dark .app-main-surface,
-.dark .message-stream {
-  color: var(--foreground);
-}
-.dark .mystery-countdown-cell {
-  background:
-    linear-gradient(145deg, rgb(255 255 255 / 3%), transparent 58%),
-    color-mix(in srgb, var(--muted), var(--background) 18%);
-  border-color: color-mix(in srgb, var(--border), #a78bfa 12%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
-}
-.dark .mystery-countdown-digit {
-  color: var(--foreground);
-  text-shadow: none;
-}
-.dark .mystery-countdown-title,
-.dark .birthday-daily-message {
-  color: var(--foreground);
-}
-.dark .mystery-countdown-chevron {
-  border-color: var(--border);
-  color: var(--muted-foreground);
-}
-.dark .mystery-countdown {
-  background:
-    radial-gradient(ellipse at 50% 0%, rgb(216 182 111 / 5%), transparent 62%),
-    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--brand-violet), transparent 94%), transparent 58%),
-    color-mix(in srgb, var(--card), var(--background) 12%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
 }
