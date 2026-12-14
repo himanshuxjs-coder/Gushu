@@ -199,62 +199,39 @@ function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
-        {/* Desktop Header */}
-        <div className="hidden items-center justify-between px-6 py-4 sm:flex">
-          <Link to="/app" className="flex items-center gap-2 text-sm text-red-400 transition-colors hover:text-red-500">
-            Exit <ArrowLeft className="size-4 rotate-180" />
+      <header className="sticky top-0 z-50 border-b border-border/70 bg-background/90 backdrop-blur-2xl supports-[backdrop-filter]:bg-background/75">
+        <div className="mx-auto flex h-[68px] w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link to="/app" className="group inline-flex h-10 items-center gap-2 rounded-xl border border-border/80 bg-card px-3 text-sm font-medium text-muted-foreground shadow-sm transition-all duration-200 hover:border-primary/30 hover:bg-accent hover:text-foreground active:scale-[0.97]" aria-label="Back to chats">
+            <ArrowLeft className="size-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
+            <span className="hidden sm:inline">Back to chats</span>
           </Link>
-          <div className="flex items-center gap-2">
-            <Logo size={22} /> <span className="font-display text-lg">Settings</span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/[0.06] shadow-sm"><Logo size={23} /></div>
+            <div className="min-w-0">
+              <p className="font-display text-lg leading-tight tracking-tight">Settings</p>
+              <p className="hidden text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground sm:block">Account & privacy</p>
+            </div>
           </div>
-          <ThemeToggle />
-        </div>
-
-        {/* Mobile Header (Redesigned) */}
-        <div className="grid grid-cols-3 items-center px-4 py-3 sm:hidden">
-          <div className="flex items-center justify-start">
-            <Logo size={24} />
-          </div>
-          
-          <div className="flex items-center justify-center">
-            <span className="font-display text-lg tracking-tight">Settings</span>
-          </div>
-
-          <div className="flex items-center justify-end gap-1">
-            <ThemeToggle />
-            <Link 
-              to="/app" 
-              className="grid size-10 place-items-center rounded-full text-red-400 active:bg-red-500/10 active:text-red-500"
-              aria-label="Exit settings"
-            >
-              <ArrowLeft className="size-5 rotate-180" />
-            </Link>
-          </div>
+          <div className="flex shrink-0 items-center"><ThemeToggle /></div>
         </div>
       </header>
 
-      <main className="relative mx-auto w-full max-w-4xl space-y-8 px-4 py-5 sm:space-y-10 sm:px-6 sm:py-9">
-        {/* Settings hero */}
-        <section className="relative isolate overflow-hidden rounded-[28px] border border-primary/20 bg-card px-5 py-6 shadow-lg shadow-primary/[0.06] sm:px-8 sm:py-8">
-          <div className="pointer-events-none absolute -right-16 -top-24 -z-10 size-72 rounded-full bg-primary/15 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-28 left-1/3 -z-10 size-56 rounded-full bg-emerald-400/10 blur-3xl" />
-          <div className="flex items-start justify-between gap-4">
+      <main className="relative mx-auto w-full max-w-5xl space-y-7 px-4 py-5 sm:space-y-9 sm:px-6 sm:py-9">
+        {/* Settings overview */}
+        <section className="relative isolate overflow-hidden rounded-[26px] border border-border/80 bg-card shadow-sm">
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,oklch(0.72_0.16_295/0.12),transparent_48%),linear-gradient(125deg,oklch(0.98_0.008_270),oklch(1_0_0)_58%)] dark:bg-[radial-gradient(ellipse_at_top_right,oklch(0.48_0.16_295/0.16),transparent_48%),linear-gradient(125deg,oklch(0.19_0.008_270),oklch(0.16_0.005_270)_58%)]" />
+          <div className="flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <div className="min-w-0">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-                <span className="size-1.5 rounded-full bg-primary shadow-[0_0_10px_hsl(var(--primary))]" />
-                Gushu control center
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/[0.06] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.17em] text-primary"><Shield className="size-3.5" />Account center</div>
+              <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-[2.6rem]">Make Gushu yours<span className="text-primary">.</span></h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Manage your profile, privacy and account security from one place.</p>
+              <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="rounded-lg border border-border/80 bg-background/70 px-2.5 py-1.5 font-medium text-foreground">@{me.username}</span>
+                <span>Member since {new Date(me.created_at).toLocaleDateString()}</span>
+                {me.verified && <span className="rounded-full border border-primary/15 bg-primary/[0.07] px-2.5 py-1 font-semibold text-primary">Verified account</span>}
               </div>
-              <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Settings<span className="text-primary">.</span></h1>
-              <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">Your account, your privacy, your rules. Make Gushu work the way you want.</p>
-              <p className="mt-4 text-xs font-medium text-muted-foreground">
-                @{me.username} <span className="mx-1.5 opacity-40">·</span> Member since {new Date(me.created_at).toLocaleDateString()}
-                {me.verified && <span className="ml-2 rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">Verified</span>}
-              </p>
             </div>
-            <div className="hidden size-16 shrink-0 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary shadow-inner sm:grid">
-              <Shield className="size-7" />
-            </div>
+            <div className="hidden size-[76px] shrink-0 place-items-center rounded-[22px] border border-primary/15 bg-background/70 text-primary shadow-sm sm:grid"><Shield className="size-8 stroke-[1.6]" /></div>
           </div>
         </section>
 
@@ -267,11 +244,11 @@ function SettingsPage() {
           </div>
         </div>
 
-        <section className="group rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-7">
+        <section className="group rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-7">
           <div className="flex flex-col items-center gap-5 sm:flex-row">
             <Avatar name={me.display_name ?? me.username} url={me.avatar_url} size={72} />
             <div className="flex flex-1 flex-col gap-2 sm:flex-row">
-              <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-md bg-foreground px-3 py-2 text-xs font-medium text-background hover:bg-foreground/90">
+              <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-primary/15 bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:brightness-110 active:scale-[0.98]">
                 <Upload className="size-3.5" /> Upload avatar
                 <input
                   type="file"
@@ -289,7 +266,7 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="space-y-5 rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:border-primary/25 sm:p-7">
+        <section className="space-y-5 rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 sm:p-7">
           <div className="space-y-1.5">
             <Label className="text-xs uppercase tracking-widest text-muted-foreground">Username</Label>
             <Input value={me.username} disabled />
@@ -302,7 +279,7 @@ function SettingsPage() {
             <Label className="text-xs uppercase tracking-widest text-muted-foreground">Bio</Label>
             <Textarea value={me.bio ?? ""} onChange={(e) => setMe({ ...me, bio: e.target.value })} rows={3} maxLength={280} />
           </div>
-          <Button onClick={save} disabled={busy}>
+          <Button onClick={save} disabled={busy} className="h-10 min-w-32 gap-2 rounded-xl px-5 shadow-sm transition-all duration-200 active:scale-[0.98]">
             {busy ? <Loader2 className="size-4 animate-spin" /> : "Save changes"}
           </Button>
         </section>
@@ -312,7 +289,7 @@ function SettingsPage() {
         {/* Security & Privacy settings */}
 
         {/* Incognito Mode */}
-        <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-6">
+        <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
@@ -334,7 +311,7 @@ function SettingsPage() {
         </section>
 
         {/* Panic Lock */}
-        <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-6">
+        <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <Lock className="size-4 text-muted-foreground" />
@@ -344,7 +321,7 @@ function SettingsPage() {
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Set a 6-digit PIN to lock the entire app instantly. Use "Lock Gushu" for privacy emergencies.
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2.5">
                 {!appHasPin ? (
                   <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setPinMode("set")}>
                     <Lock className="size-3.5" /> Set App PIN
@@ -374,7 +351,7 @@ function SettingsPage() {
         </section>
 
         {/* Hidden Chats shortcut */}
-        <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-6">
+        <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <EyeOff className="size-4 text-muted-foreground" />
@@ -386,7 +363,7 @@ function SettingsPage() {
               </p>
               <Link
                 to="/hidden-chats"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent transition-colors"
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-semibold text-foreground shadow-sm transition-all duration-200 hover:border-primary/30 hover:bg-accent active:scale-[0.98]"
               >
                 <EyeOff className="size-3.5" /> View Hidden Chats
               </Link>
@@ -395,7 +372,7 @@ function SettingsPage() {
         </section>
 
         {/* Active Sessions */}
-        <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-6">
+        <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <MonitorCheck className="size-4 text-muted-foreground" />
