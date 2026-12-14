@@ -92,7 +92,9 @@ function SignInForm() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       toast.success("Welcome back");
-      await navigate({ to: "/app", replace: true });
+      // Start the route transition immediately; do not keep the submit
+      // handler waiting for the inbox and its background queries to initialize.
+      void navigate({ to: "/app", replace: true });
     } catch (err: any) {
       toast.error(err?.message ?? "Sign-in failed");
     } finally {
@@ -142,7 +144,7 @@ function SignInForm() {
         </Link>
       </div>
       <Button type="submit" disabled={loading || resolving} className="w-full">
-        {loading || resolving ? <Loader2 className="size-4 animate-spin" /> : "Enter Vault"}
+        {loading || resolving ? <><Loader2 className="size-4 animate-spin" /> <span>{resolving ? "Finding account…" : "Signing you in…"}</span></> : "Enter Vault"}
       </Button>
     </form>
   );
