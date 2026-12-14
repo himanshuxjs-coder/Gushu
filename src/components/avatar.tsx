@@ -20,10 +20,8 @@ export function Avatar({
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    if (!url) {
-      setSrc(null);
-      return;
-    }
+    setSrc(null);
+    if (!url) return;
     if (url.startsWith("http")) {
       setSrc(url);
       return;
@@ -55,7 +53,7 @@ export function Avatar({
       }}
     >
       {src ? (
-        <img src={src} alt={name} className="size-full object-cover" />
+        <img src={src} alt={name} className="size-full object-cover" onError={() => setSrc(null)} />
       ) : (
         <span>{initials(name)}</span>
       )}

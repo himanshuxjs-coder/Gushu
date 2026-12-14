@@ -45,6 +45,7 @@ function SettingsPage() {
     created_at: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [avatarUrlInput, setAvatarUrlInput] = useState("");
 
   // Privacy state
   const [incognito, setIncognitoState] = useState(false);
@@ -63,7 +64,10 @@ function SettingsPage() {
       .select("id, username, display_name, bio, avatar_url, verified, created_at")
       .eq("id", data.user.id)
       .maybeSingle();
-    if (prof) setMe(prof);
+    if (prof) {
+      setMe(prof);
+      setAvatarUrlInput(prof.avatar_url?.startsWith("http") ? prof.avatar_url : "");
+    }
   }
 
   useEffect(() => {
@@ -316,11 +320,31 @@ function SettingsPage() {
     }
   }
 
+  async function saveAvatarUrl() {
+    if (!me) return;
+    const value = avatarUrlInput.trim();
+    if (!value) return toast.error("Enter an image URL");
+    let parsed: URL;
+    try { parsed = new URL(value); } catch { return toast.error("Enter a valid image URL"); }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return toast.error("Only HTTP or HTTPS image URLs are supported");
+    setBusy(true);
+    try {
+      await update({ data: { avatar_url: parsed.toString() } });
+      toast.success("Profile picture URL saved");
+      await refresh();
+      queryClient.invalidateQueries();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save image URL");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeAvatar() {
     if (!me) return;
     setBusy(true);
     try {
-      if (me.avatar_url) await supabase.storage.from("avatars").remove([me.avatar_url]);
+      if (me.avatar_url && !/^https?:\/\//i.test(me.avatar_url)) await supabase.storage.from("avatars").remove([me.avatar_url]);
       await update({ data: { avatar_url: null } });
       await refresh();
       queryClient.invalidateQueries();
@@ -404,6 +428,18 @@ function SettingsPage() {
                   <Trash2 className="size-3.5" /> Remove
                 </Button>
               )}
+            </div>
+            <div className="mt-4 w-full space-y-2">
+              <Label htmlFor="avatar-image-url" className="text-xs uppercase tracking-widest text-muted-foreground">Or use an image URL</Label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input id="avatar-image-url" type="url" inputMode="url" autoComplete="url"
+                  placeholder="https://example.com/profile-picture.jpg" value={avatarUrlInput}
+                  onChange={(e) => setAvatarUrlInput(e.target.value)} maxLength={300}
+                  className="min-w-0 flex-1" />
+                <Button type="button" variant="outline" onClick={saveAvatarUrl}
+                  disabled={busy || !avatarUrlInput.trim()} className="shrink-0">Use URL</Button>
+              </div>
+              <p className="text-[11px] leading-5 text-muted-foreground">Paste a direct, publicly accessible image URL. If the image cannot load, the default avatar is shown.</p>
             </div>
           </div>
         </section>
