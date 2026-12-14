@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader as Loader2, Upload, Trash2, Shield, EyeOff, Lock, LogOut, Smartphone, MonitorCheck, MapPin, Clock3, ChevronDown, ExternalLink } from "lucide-react";
+import { ArrowLeft, Loader as Loader2, Upload, Trash2, Shield, EyeOff, Lock, LogOut, Smartphone, MonitorCheck, Clock3, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,6 @@ import { PinDialog } from "@/components/pin-dialog";
 import { updateMyProfile } from "@/lib/profiles.functions";
 import { setIncognito, getIncognito, setAppPin, hasAppPin, removeAppPin, verifyAppPin, setPanicLocked } from "@/lib/privacy.functions";
 import { unregisterPushNotifications } from "@/lib/notification-service";
-import { getAccuratePosition } from "@/lib/accurate-geolocation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +51,6 @@ function SettingsPage() {
   const [appHasPin, setAppHasPin] = useState(false);
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
-  const [gpsBusy, setGpsBusy] = useState(false);
   const [sessionActionBusy, setSessionActionBusy] = useState<string | null>(null);
   const [expandedDevice, setExpandedDevice] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState<"none" | "set" | "remove" | "panic">("none");
@@ -119,10 +117,6 @@ function SettingsPage() {
           ipAddress: row.ip_address,
           userAgent: ua,
           deviceKey: row.device_key ?? null,
-          latitude: row.latitude,
-          longitude: row.longitude,
-          accuracy: row.accuracy_m,
-          locationCapturedAt: row.location_captured_at,
           active: row.is_active,
           current: row.is_current,
           online: row.is_online === true,
@@ -168,50 +162,6 @@ function SettingsPage() {
     ),
   }));
 
-  async function updateGpsLocation() {
-    if (typeof window === "undefined" || !window.isSecureContext) {
-      toast.error("Location needs a secure HTTPS connection. Open Gushu using its HTTPS address.");
-      return;
-    }
-    if (!navigator.geolocation) {
-      toast.error("This browser or in-app webview doesn't provide location access.");
-      return;
-    }
-
-    setGpsBusy(true);
-    try {
-      // Collect improving high-accuracy fixes for up to 45 seconds.
-      const position = await getAccuratePosition();
-
-      const { data, error } = await supabase.rpc(
-        "save_my_session_location" as any,
-        {
-          p_latitude: position.coords.latitude,
-          p_longitude: position.coords.longitude,
-          p_accuracy_m: position.coords.accuracy,
-        } as any,
-      );
-      if (error) throw error;
-      if (data !== true) {
-        throw new Error("Location was detected, but Gushu couldn't save the latest account location. Retry in a moment.");
-      }
-
-      toast.success(`Latest location updated (±${Math.round(position.coords.accuracy)}m accuracy)`);
-      await loadSessions();
-    } catch (error: any) {
-      if (error?.code === 1) {
-        toast.error("Location permission is blocked. Allow location for Gushu in your browser or device settings, then retry.");
-      } else if (error?.code === 2) {
-        toast.error("Your device couldn't determine a location. Turn on Location Services and try again.");
-      } else if (error?.code === 3) {
-        toast.error("Location request timed out. Move near a window or retry with Location Services enabled.");
-      } else {
-        toast.error(error?.message ?? "Couldn't get or save your location.");
-      }
-    } finally {
-      setGpsBusy(false);
-    }
-  }
 
   async function logoutDevice(device: any) {
     if (!device?.active || sessionActionBusy) return;
@@ -623,47 +573,13 @@ function SettingsPage() {
                           <MapPin className="mt-0.5 size-3 shrink-0" />
                           <span className="min-w-0 break-all">IP: {session.ipAddress || "Not available"}</span>
                         </p>
-                        {session.current && (
-                        <div className="mt-2.5 rounded-xl border border-border/70 bg-muted/25 p-2.5 sm:p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="flex items-center gap-1.5 text-[10px] font-semibold">
-                              <MapPin className="size-3.5 text-primary" /> Latest account location
-                            </p>
-                            {session.latitude != null && session.longitude != null ? (
-                              <a
-                                href={`https://www.google.com/maps?q=${session.latitude},${session.longitude}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-primary hover:bg-primary/10"
-                              >
-                                Open in Maps <ExternalLink className="size-3" />
-                              </a>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground">Not shared</span>
-                            )}
-                          </div>
-                          {session.latitude != null && session.longitude != null ? (
-                            <>
-                              <p className="mt-1 break-all text-[10px] leading-4 text-muted-foreground">
-                                {Number(session.latitude).toFixed(6)}, {Number(session.longitude).toFixed(6)}
-                                {session.accuracy != null && <> · accuracy ±{Math.round(session.accuracy)} m</>}
-                              </p>
-                              {session.locationCapturedAt && <p className="mt-1 text-[9px] text-muted-foreground">Captured {new Date(session.locationCapturedAt).toLocaleString()}</p>}
-                            </>
-                          ) : (
-                            <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
-                              No location has been saved yet. Gushu requests it when you sign in, if permission is allowed.
-                            </p>
-                          )}
-                        </div>
-                        )}
+                        
                       </div>
                     </div>
                     </div>
 
                     <div className={cn("mt-2 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 sm:mt-3 sm:flex sm:flex-wrap sm:items-center", isExpanded ? "grid" : "hidden sm:flex")}>
-                      {session.current && session.active && (
-                        <Button
+                                            <Button
                           size="sm"
                           variant="outline"
                           className="h-10 w-full gap-1.5 rounded-xl text-[10px] sm:h-9 sm:w-auto sm:flex-none"
@@ -715,24 +631,7 @@ function SettingsPage() {
                               )}>{entry.current ? "THIS DEVICE" : entry.active ? "ACTIVE" : "SIGNED OUT"}</span>
                             </div>
                             <p className="mt-1 break-all text-[10px] leading-4 text-muted-foreground">IP: {entry.ipAddress || "Not available"}</p>
-                            {entry.latitude != null && entry.longitude != null ? (
-                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                <p className="break-all text-[10px] leading-4 text-muted-foreground">
-                                  {Number(entry.latitude).toFixed(6)}, {Number(entry.longitude).toFixed(6)}
-                                  {entry.accuracy != null ? ` · ±${Math.round(entry.accuracy)} m` : ""}
-                                </p>
-                                <a
-                                  href={`https://www.google.com/maps?q=${entry.latitude},${entry.longitude}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-primary hover:bg-primary/10"
-                                >
-                                  Maps <ExternalLink className="size-3" />
-                                </a>
-                              </div>
-                            ) : (
-                              <p className="mt-1 text-[10px] text-muted-foreground">No location saved for this sign-in.</p>
-                            )}
+                            
                           </div>
                         ))}
                       </div>
@@ -743,13 +642,9 @@ function SettingsPage() {
               </div>
 
               <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
-                Network IP is not GPS. VPNs, mobile carriers and shared networks can make the apparent location inaccurate.
                 Device grouping now uses a persistent ID for this browser/app installation. Sessions created before this update may still be grouped by browser details until that device opens Settings again.
               </p>
-              <p className="mt-3 rounded-xl bg-muted/35 px-3 py-2.5 text-[10px] leading-5 text-muted-foreground">
-                Gushu requests location automatically after each new sign-in. Your browser or device must grant location permission; denying it never blocks chats. Only the newest successfully captured location is retained for the account, replacing the previous one. Gushu does not track location in the background. Accuracy depends on the device's available GPS, Wi-Fi and network signals.
-              </p>
-              <Button
+           <Button
                 size="sm"
                 variant="outline"
                 className="mt-3 h-10 w-full justify-center gap-1.5 rounded-xl text-destructive hover:text-destructive sm:w-auto"
