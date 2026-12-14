@@ -86,6 +86,10 @@ function SettingsPage() {
           loginDate: row.login_at,
           lastSeen: row.last_seen_at,
           ipAddress: row.ip_address,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          accuracy: row.accuracy_m,
+          locationCapturedAt: row.location_captured_at,
           active: row.is_active,
           current: row.is_current,
         };
@@ -455,6 +459,15 @@ function SettingsPage() {
                         <p className="mt-1 flex items-center gap-1.5 break-all text-[10px] text-muted-foreground">
                           <MapPin className="size-3 shrink-0" />
                           Network IP: {session.ipAddress || "Not available"}
+                        </p>
+                        <p className="mt-1 flex items-start gap-1.5 break-all text-[10px] text-muted-foreground">
+                          <MapPin className="mt-0.5 size-3 shrink-0 text-primary" />
+                          {session.latitude != null && session.longitude != null
+                            ? <>GPS: {Number(session.latitude).toFixed(5)}, {Number(session.longitude).toFixed(5)}
+                                {session.accuracy != null && <> · ±{Math.round(session.accuracy)} m</>}
+                                {session.locationCapturedAt && <> · Captured {new Date(session.locationCapturedAt).toLocaleString()}</>}
+                              </>
+                            : "GPS location: Not shared"}
                         </p>
                       </div>
                     </div>
