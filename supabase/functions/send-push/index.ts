@@ -56,7 +56,12 @@ async function getAccessToken() {
     throw new Error("Firebase service-account secrets are not configured");
   }
 
-  const privateKey = configuredPrivateKey.replace(/\\\\n/g, "\n");
+  // Supabase secrets may contain escaped newlines rather than real line breaks.
+  const privateKey = configuredPrivateKey
+    .trim()
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\r");
   const now = Math.floor(Date.now() / 1000);
 
   const header = { alg: "RS256", typ: "JWT" };
@@ -80,11 +85,24 @@ async function getAccessToken() {
 
   const unsignedJwt = `${encodedHeader}.${encodedPayload}`;
   const pemContents = privateKey
-    .replace("-----BEGIN PRIVATE KEY-----", "")
-    .replace("-----END PRIVATE KEY-----", "")
+    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
     .replace(/\s/g, "");
 
-  const binaryDer = Uint8Array.from(atob(pemContents), (c) => c.charCodeAt(0));
+  if (
+    !privateKey.includes("-----BEGIN PRIVATE KEY-----") ||
+    !privateKey.includes("-----END PRIVATE KEY-----") ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(pemContents)
+  ) {
+    throw new Error("FIREBASE_PRIVATE_KEY is not a valid PKCS#8 PEM key; verify the full service-account private key is saved in Supabase Secrets.");
+  }
+
+  let binaryDer: Uint8Array;
+  try {
+    binaryDer = Uint8Array.from(atob(pemContents), (c) => c.charCodeAt(0));
+  } catch {
+    throw new Error("FIREBASE_PRIVATE_KEY contains invalid PEM base64; re-save the complete service-account private key in Supabase Secrets.");
+  }
   const cryptoKey = await crypto.subtle.importKey(
     "pkcs8",
     binaryDer.buffer,
