@@ -593,6 +593,23 @@ function SettingsPage() {
                       session.current && "border-primary/30 ring-1 ring-primary/15",
                     )}
                   >
+                    <button
+                      type="button"
+                      className="flex w-full min-w-0 items-center gap-2.5 rounded-xl px-1 py-1 text-left sm:hidden"
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedDevice(isExpanded ? null : device.key)}
+                    >
+                      <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary">
+                        {session.device === "Mobile" ? <Smartphone className="size-[18px]" /> : <MonitorCheck className="size-[18px]" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold">{session.browser} · {session.os}{session.current ? " · This device" : ""}</p>
+                        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">Last login: {new Date(session.lastSeen || session.loginDate).toLocaleString()}</p>
+                        <p className="truncate text-[10px] text-muted-foreground">IP: {session.ipAddress || "Not available"}</p>
+                      </div>
+                      <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", isExpanded && "rotate-180")} />
+                    </button>
+                    <div className={cn("hidden sm:block", isExpanded && "block")}>
                     <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
                       <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary sm:size-10">
                         {session.device === "Mobile"
@@ -652,8 +669,9 @@ function SettingsPage() {
                         </div>
                       </div>
                     </div>
+                    </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/60 pt-3 sm:flex sm:flex-wrap sm:items-center">
+                    <div className={cn("mt-2 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 sm:mt-3 sm:flex sm:flex-wrap sm:items-center", isExpanded ? "grid" : "hidden sm:flex")}>
                       {session.current && session.active && (
                         <Button
                           size="sm"
