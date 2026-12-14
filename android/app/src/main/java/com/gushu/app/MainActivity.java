@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.PermissionRequest;
+import android.webkit.GeolocationPermissions;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -46,7 +47,10 @@ public class MainActivity extends BridgeActivity {
     private static final int LOAD_TIMEOUT_MS = 15000;
     private long lastReloadTime = 0;
     private static final int PERMISSIONS_REQUEST_CODE = 123;
+    private static final int LOCATION_PERMISSION_REQUEST_CODE = 124;
     private PermissionRequest pendingPermissionRequest;
+    private GeolocationPermissions.Callback pendingGeolocationCallback;
+    private String pendingGeolocationOrigin;
     private static final String PREFS_NAME = "PermissionPrefs";
     private static final String PREF_NEVER_ASK_AGAIN = "NeverAskAgain";
 
@@ -156,7 +160,44 @@ public class MainActivity extends BridgeActivity {
             }
         });
 
-        webView.setWebChromeClient(new BridgeWebChromeClient(bridge));
+        webView.setWebChromeClient(new BridgeWebChromeClient(bridge) {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                // Only grant web geolocation to the Gushu deployments loaded by this app.
+                boolean trustedOrigin = "https://gushux.vercel.app".equals(origin)
+                        || "https://gushu-nine.vercel.app".equals(origin);
+                if (!trustedOrigin) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
+
+                boolean fineGranted = ContextCompat.checkSelfPermission(
+                        MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean coarseGranted = ContextCompat.checkSelfPermission(
+                        MainActivity.this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+
+                if (fineGranted || coarseGranted) {
+                    callback.invoke(origin, true, false);
+                    return;
+                }
+
+                // Request Android location permission only when the user explicitly
+                // taps Share location inside Gushu, never during app startup.
+                if (pendingGeolocationCallback != null) {
+                    pendingGeolocationCallback.invoke(pendingGeolocationOrigin, false, false);
+                }
+                pendingGeolocationCallback = callback;
+                pendingGeolocationOrigin = origin;
+                ActivityCompat.requestPermissions(
+                        MainActivity.this,
+                        new String[] {
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                        },
+                        LOCATION_PERMISSION_REQUEST_CODE
+                );
+            }
+        });
     }
 
     private void checkAndRequestStartupPermissions() {
@@ -214,7 +255,26 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PERMISSIONS_REQUEST_CODE) {
+        if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
+            boolean locationGranted = false;
+            for (int i = 0; i < permissions.length; i++) {
+                if ((Manifest.permission.ACCESS_FINE_LOCATION.equals(permissions[i])
+                        || Manifest.permission.ACCESS_COARSE_LOCATION.equals(permissions[i]))
+                        && grantResults[i] == PackageManager.PERMISSION_GRANTED) {
+                    locationGranted = true;
+                }
+            }
+
+            if (pendingGeolocationCallback != null) {
+                pendingGeolocationCallback.invoke(
+                        pendingGeolocationOrigin,
+                        locationGranted,
+                        false
+                );
+                pendingGeolocationCallback = null;
+                pendingGeolocationOrigin = null;
+            }
+        } else if (requestCode == PERMISSIONS_REQUEST_CODE) {
             boolean shouldSetNeverAskAgain = false;
 
             for (int i = 0; i < permissions.length; i++) {
