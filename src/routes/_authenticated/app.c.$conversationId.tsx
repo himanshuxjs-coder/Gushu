@@ -114,7 +114,7 @@ function ChatPage() {
       }
 
       const accepted = window.confirm(
-        "Allow Gushu to access this device's location once and save it to this sign-in in Settings → Sessions? Your coordinates are visible only to you. You can choose Not now; chats will still work."
+        "Allow Gushu to access this device's location once and save it alongside this sign-in in Settings → Sessions? You can choose Not now; chats will still work."
       );
       if (!accepted) {
         try { localStorage.setItem(consentKey, "declined"); } catch {}
