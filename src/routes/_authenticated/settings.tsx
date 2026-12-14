@@ -383,15 +383,15 @@ function SettingsPage() {
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 border-b border-border/70 bg-background/90 backdrop-blur-2xl supports-[backdrop-filter]:bg-background/75">
-        <div className="mx-auto flex h-[68px] w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <Link to="/app" className="group inline-flex h-10 items-center gap-2 rounded-xl border border-border/80 bg-card px-3 text-sm font-medium text-muted-foreground shadow-sm transition-all duration-200 hover:border-primary/30 hover:bg-accent hover:text-foreground active:scale-[0.97]" aria-label="Back to chats">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:h-[68px] sm:gap-3 sm:px-6">
+          <Link to="/app" className="group inline-flex size-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-border/80 bg-card text-sm font-medium text-muted-foreground shadow-sm transition-all duration-200 hover:border-primary/30 hover:bg-accent hover:text-foreground active:scale-[0.97] sm:w-auto sm:px-3" aria-label="Back to chats">
             <ArrowLeft className="size-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
             <span className="hidden sm:inline">Back to chats</span>
           </Link>
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5 sm:flex-none">
             <div className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/[0.06] shadow-sm"><Logo size={23} /></div>
             <div className="min-w-0">
-              <p className="font-display text-lg leading-tight tracking-tight">Settings</p>
+              <p className="font-display text-base font-semibold leading-tight tracking-tight sm:text-lg">Settings</p>
               <p className="hidden text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground sm:block">Account & privacy</p>
             </div>
           </div>
@@ -399,14 +399,14 @@ function SettingsPage() {
         </div>
       </header>
 
-      <main className="relative mx-auto w-full max-w-5xl space-y-7 px-4 py-5 sm:space-y-9 sm:px-6 sm:py-9">
+      <main className="relative mx-auto w-full max-w-5xl space-y-5 px-3 pb-10 pt-4 sm:space-y-9 sm:px-6 sm:py-9">
         {/* Settings overview */}
-        <section className="relative isolate overflow-hidden rounded-[26px] border border-border/80 bg-card shadow-sm">
+        <section className="relative isolate overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm sm:rounded-[26px]">
           <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,oklch(0.72_0.16_295/0.12),transparent_48%),linear-gradient(125deg,oklch(0.98_0.008_270),oklch(1_0_0)_58%)] dark:bg-[radial-gradient(ellipse_at_top_right,oklch(0.48_0.16_295/0.16),transparent_48%),linear-gradient(125deg,oklch(0.19_0.008_270),oklch(0.16_0.005_270)_58%)]" />
-          <div className="flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-8">
             <div className="min-w-0">
               <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/[0.06] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.17em] text-primary"><Shield className="size-3.5" />Account center</div>
-              <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-[2.6rem]">Make Gushu yours<span className="text-primary">.</span></h1>
+              <h1 className="font-display text-[1.7rem] font-semibold tracking-tight sm:text-[2.6rem]">Make Gushu yours<span className="text-primary">.</span></h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Manage your profile, privacy and account security from one place.</p>
               <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="rounded-lg border border-border/80 bg-background/70 px-2.5 py-1.5 font-medium text-foreground">@{me.username}</span>
@@ -419,15 +419,15 @@ function SettingsPage() {
         </section>
 
         {/* Profile section */}
-        <div className="flex items-end justify-between gap-3 px-1">
+        <div className="flex items-end justify-between gap-3 px-1 pt-1">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">01 · Account</p>
-            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Your profile</h2>
+            <h2 className="mt-1 font-display text-xl font-semibold tracking-tight sm:text-2xl">Your profile</h2>
             <p className="mt-1 text-sm text-muted-foreground">How people see you on Gushu.</p>
           </div>
         </div>
 
-        <section className="group rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-7">
+        <section className="group rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:rounded-[22px] sm:p-7">
           <div className="flex flex-col items-center gap-5 sm:flex-row">
             <Avatar name={me.display_name ?? me.username} url={me.avatar_url} size={72} />
             <div className="flex flex-1 flex-col gap-2 sm:flex-row">
@@ -449,7 +449,7 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="space-y-5 rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 sm:p-7">
+        <section className="space-y-4 rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/25 sm:space-y-5 sm:rounded-[22px] sm:p-7">
           <div className="space-y-1.5">
             <Label className="text-xs uppercase tracking-widest text-muted-foreground">Username</Label>
             <Input value={me.username} disabled />
@@ -472,7 +472,7 @@ function SettingsPage() {
         {/* Security & Privacy settings */}
 
         {/* Incognito Mode */}
-        <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
+        <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:rounded-[22px] sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
@@ -494,7 +494,7 @@ function SettingsPage() {
         </section>
 
         {/* Panic Lock */}
-        <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
+        <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:rounded-[22px] sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <Lock className="size-4 text-muted-foreground" />
@@ -534,7 +534,7 @@ function SettingsPage() {
         </section>
 
         {/* Hidden Chats shortcut */}
-        <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
+        <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:rounded-[22px] sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <EyeOff className="size-4 text-muted-foreground" />
@@ -555,15 +555,15 @@ function SettingsPage() {
         </section>
 
         {/* Active sessions and recent sign-ins */}
-        <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
+        <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:rounded-[22px] sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
               <MonitorCheck className="size-[18px]" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
                 <div>
-                  <p className="text-sm font-semibold">Sessions & sign-in history</p>
+                  <p className="text-sm font-semibold sm:text-base">Sessions & sign-in history</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Devices currently signed in and sign-ins from the last 7 days.
                   </p>
@@ -593,15 +593,15 @@ function SettingsPage() {
                       session.current && "border-primary/30 ring-1 ring-primary/15",
                     )}
                   >
-                    <div className="flex min-w-0 items-start gap-3">
-                      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary">
+                    <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
+                      <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary sm:size-10">
                         {session.device === "Mobile"
                           ? <Smartphone className="size-[18px]" />
                           : <MonitorCheck className="size-[18px]" />}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="text-xs font-semibold leading-5">{session.browser} · {session.os}</p>
+                          <p className="text-xs font-semibold leading-5 sm:text-sm">{session.browser} · {session.os}</p>
                           {session.current && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">THIS DEVICE</span>}
                           <span className={cn(
                             "rounded-full px-2 py-0.5 text-[9px] font-bold",
@@ -618,7 +618,7 @@ function SettingsPage() {
                           <MapPin className="mt-0.5 size-3 shrink-0" />
                           <span className="min-w-0 break-all">IP: {session.ipAddress || "Not available"}</span>
                         </p>
-                        <div className="mt-2 rounded-xl border border-border/70 bg-muted/25 p-2.5">
+                        <div className="mt-2.5 rounded-xl border border-border/70 bg-muted/25 p-2.5 sm:p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="flex items-center gap-1.5 text-[10px] font-semibold">
                               <MapPin className="size-3.5 text-primary" /> Device location
@@ -653,12 +653,12 @@ function SettingsPage() {
                       </div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/60 pt-3 sm:flex sm:flex-wrap sm:items-center">
                       {session.current && session.active && (
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-9 flex-1 gap-1.5 rounded-xl text-[10px] sm:flex-none"
+                          className="h-10 w-full gap-1.5 rounded-xl text-[10px] sm:h-9 sm:w-auto sm:flex-none"
                           onClick={updateGpsLocation}
                           disabled={gpsBusy}
                         >
@@ -669,7 +669,7 @@ function SettingsPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-9 flex-1 gap-1.5 rounded-xl px-3 text-[10px] sm:flex-none"
+                        className="h-10 w-full gap-1.5 rounded-xl px-3 text-[10px] sm:h-9 sm:w-auto sm:flex-none"
                         onClick={() => setExpandedDevice(isExpanded ? null : device.key)}
                       >
                         {device.sessions.length} sign-ins
@@ -679,7 +679,7 @@ function SettingsPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-9 flex-1 gap-1.5 rounded-xl border-destructive/25 px-3 text-[10px] text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive sm:flex-none"
+                          className="h-10 w-full gap-1.5 rounded-xl border-destructive/25 px-3 text-[10px] text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive sm:h-9 sm:w-auto sm:flex-none"
                           onClick={() => logoutDevice(device)}
                           disabled={sessionActionBusy !== null}
                         >
@@ -744,7 +744,7 @@ function SettingsPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="mt-3 gap-1.5 text-destructive hover:text-destructive"
+                className="mt-3 h-10 w-full justify-center gap-1.5 rounded-xl text-destructive hover:text-destructive sm:w-auto"
                 onClick={signOutEverywhere}
                 disabled={sessionActionBusy !== null}
               >
