@@ -51,6 +51,7 @@ function SettingsPage() {
   const [appHasPin, setAppHasPin] = useState(false);
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [gpsBusy, setGpsBusy] = useState(false);
   const [pinMode, setPinMode] = useState<"none" | "set" | "remove" | "panic">("none");
 
   async function refresh() {
@@ -99,6 +100,42 @@ function SettingsPage() {
     } finally {
       setSessionsLoading(false);
     }
+  }
+
+  function updateGpsLocation() {
+    if (!navigator.geolocation) {
+      toast.error("GPS location isn't available in this browser");
+      return;
+    }
+    setGpsBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { error } = await supabase.rpc(
+            "save_my_session_location" as any,
+            {
+              p_latitude: position.coords.latitude,
+              p_longitude: position.coords.longitude,
+              p_accuracy_m: position.coords.accuracy,
+            } as any,
+          );
+          if (error) throw error;
+          toast.success("GPS location updated for this session");
+          await loadSessions();
+        } catch (error: any) {
+          toast.error(error?.message ?? "Couldn't save GPS location");
+        } finally {
+          setGpsBusy(false);
+        }
+      },
+      (error) => {
+        toast.error(error.code === error.PERMISSION_DENIED
+          ? "Location permission wasn't granted. You can change it in device or browser settings."
+          : "Couldn't get your location. Check that location services are enabled.");
+        setGpsBusy(false);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
   }
 
   async function revokeSession(sessionId: string) {
@@ -489,6 +526,19 @@ function SettingsPage() {
                 Network IP is not GPS. VPNs, mobile carriers and shared networks can make the apparent location inaccurate.
                 Sign-in history is recorded from the time this feature is enabled; older ended sessions cannot be reconstructed.
               </p>
+              <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
+                GPS is requested only after you choose to share it, and is captured once for this sign-in. Gushu does not track location in the background.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3 mr-2 gap-1.5"
+                onClick={updateGpsLocation}
+                disabled={gpsBusy}
+              >
+                {gpsBusy ? <Loader2 className="size-3.5 animate-spin" /> : <MapPin className="size-3.5" />}
+                {gpsBusy ? "Getting location…" : "Update this device's GPS"}
+              </Button>
               <Button
                 size="sm"
                 variant="outline"
