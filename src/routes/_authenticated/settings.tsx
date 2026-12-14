@@ -212,10 +212,10 @@ function SettingsPage() {
       );
       if (error) throw error;
       if (data !== true) {
-        throw new Error("Location was detected, but Gushu couldn't attach it to this login session. Sign in again and retry.");
+        throw new Error("Location was detected, but Gushu couldn't save the latest account location. Retry in a moment.");
       }
 
-      toast.success("Location saved for this device");
+      toast.success("Latest account location updated");
       await loadSessions();
     } catch (error: any) {
       if (error?.code === 1) {
@@ -642,10 +642,11 @@ function SettingsPage() {
                           <MapPin className="mt-0.5 size-3 shrink-0" />
                           <span className="min-w-0 break-all">IP: {session.ipAddress || "Not available"}</span>
                         </p>
+                        {session.current && (
                         <div className="mt-2.5 rounded-xl border border-border/70 bg-muted/25 p-2.5 sm:p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="flex items-center gap-1.5 text-[10px] font-semibold">
-                              <MapPin className="size-3.5 text-primary" /> Device location
+                              <MapPin className="size-3.5 text-primary" /> Latest account location
                             </p>
                             {session.latitude != null && session.longitude != null ? (
                               <a
@@ -670,10 +671,11 @@ function SettingsPage() {
                             </>
                           ) : (
                             <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
-                              Location hasn't been shared for this sign-in.
+                              No location has been saved yet. Gushu requests it when you sign in, if permission is allowed.
                             </p>
                           )}
                         </div>
+                        )}
                       </div>
                     </div>
                     </div>
@@ -688,7 +690,7 @@ function SettingsPage() {
                           disabled={gpsBusy}
                         >
                           {gpsBusy ? <Loader2 className="size-3.5 animate-spin" /> : <MapPin className="size-3.5" />}
-                          {gpsBusy ? "Getting location…" : session.latitude != null ? "Update location" : "Share location"}
+                          {gpsBusy ? "Getting location…" : session.latitude != null ? "Update latest location" : "Retry location"}
                         </Button>
                       )}
                       <Button
@@ -764,7 +766,7 @@ function SettingsPage() {
                 Device grouping now uses a persistent ID for this browser/app installation. Sessions created before this update may still be grouped by browser details until that device opens Settings again.
               </p>
               <p className="mt-3 rounded-xl bg-muted/35 px-3 py-2.5 text-[10px] leading-5 text-muted-foreground">
-                Location is requested only when you tap Share location. Your browser or device will show its own permission prompt. Gushu saves one location for the current sign-in only; it does not track location in the background. Accuracy depends on the device's available GPS, Wi-Fi and network signals.
+                Gushu requests location automatically after each new sign-in. Your browser or device must grant location permission; denying it never blocks chats. Only the newest successfully captured location is retained for the account, replacing the previous one. Gushu does not track location in the background. Accuracy depends on the device's available GPS, Wi-Fi and network signals.
               </p>
               <Button
                 size="sm"
