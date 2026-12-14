@@ -3,8 +3,6 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { initializePushNotifications } from "@/lib/notification-service";
-import { useServerFn } from "@tanstack/react-start";
-import { markPresenceInactive, updatePresence } from "@/lib/presence.functions";
 import { flushPendingTextMessages } from "@/lib/message-outbox";
 import { writeCachedMessages, type LocalChatMessage } from "@/lib/local-chat-cache";
 
@@ -29,8 +27,6 @@ export const Route = createFileRoute("/_authenticated")({
 function AuthenticatedLayout() {
   const { user } = Route.useRouteContext();
   const queryClient = useQueryClient();
-  const updatePresenceFn = useServerFn(updatePresence);
-  const markPresenceInactiveFn = useServerFn(markPresenceInactive);
 
   useEffect(() => {
     let flushing = false;
@@ -97,42 +93,50 @@ function AuthenticatedLayout() {
     initializePushNotifications(user.id);
   }, [user.id]);
 
-  // Heartbeat: update last_seen_at every 30s and on tab focus/visibility.
-  // This drives the "Online" / "Last seen" indicator for other users.
+  // The existing 30s presence heartbeat now updates this exact Auth session too.
+  // It runs only while visible; device presence adds no separate timer or request.
   useEffect(() => {
     if (!user?.id) return;
 
     const beat = () => {
-      void updatePresenceFn({ data: {} }).catch(() => {});
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      void supabase.rpc("heartbeat_my_session" as any).then(({ error }) => {
+        if (error) console.warn("[Presence] Session heartbeat failed:", error);
+      });
+    };
+
+    const markOffline = () => {
+      if (!navigator.onLine) return;
+      void supabase.rpc("mark_my_session_offline" as any).then(({ error }) => {
+        if (error) console.warn("[Presence] Could not mark session offline:", error);
+      });
     };
 
     beat();
-
     const intervalId = setInterval(beat, 30_000);
 
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        beat();
-      } else {
-        void markPresenceInactiveFn({ data: undefined }).catch(() => {});
-      }
+      if (document.visibilityState === "visible") beat();
+      else markOffline();
     };
     const onFocus = () => beat();
-    const onPageHide = () => {
-      void markPresenceInactiveFn({ data: undefined });
-    };
+    const onPageHide = () => markOffline();
 
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onFocus);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("offline", markOffline);
+    window.addEventListener("online", beat);
 
     return () => {
       clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("offline", markOffline);
+      window.removeEventListener("online", beat);
     };
-  }, [markPresenceInactiveFn, updatePresenceFn, user?.id]);
+  }, [user?.id]);
 
   // Individual screens own their resume reconciliation. Invalidating every
   // active query here caused unrelated screens and chat lists to refetch on
