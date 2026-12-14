@@ -489,7 +489,7 @@ function SettingsPage() {
         </section>
 
         {/* Active sessions and recent sign-ins */}
-        <section className="-mx-2 rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:mx-0 sm:rounded-[22px] sm:p-6">
+        <section className="-mx-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:mx-0 sm:rounded-[22px] sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
               <MonitorCheck className="size-[18px]" />
@@ -523,7 +523,7 @@ function SettingsPage() {
                   <div
                     key={device.key}
                     className={cn(
-                      "-mx-1 overflow-hidden rounded-2xl border border-border/80 bg-background/70 p-3 shadow-sm sm:mx-0 sm:p-4",
+                      "-mx-2 overflow-hidden rounded-2xl border border-border/80 bg-background/70 p-3 shadow-sm sm:mx-0 sm:p-4",
                       session.current && "border-primary/30 ring-1 ring-primary/15",
                     )}
                   >
