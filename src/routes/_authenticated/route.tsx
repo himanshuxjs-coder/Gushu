@@ -93,6 +93,87 @@ function AuthenticatedLayout() {
     initializePushNotifications(user.id);
   }, [user.id]);
 
+  // Capture one location after each new authenticated sign-in. The browser or
+  // Android WebView displays its normal permission prompt; denial never blocks
+  // the app. A session marker prevents repeated prompts on reload.
+  useEffect(() => {
+    let cancelled = false;
+
+    const captureLocationForLogin = async () => {
+      if (!window.isSecureContext || !navigator.geolocation) return;
+
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error || !data.session?.access_token) return;
+
+        let sessionId: string | null = null;
+        try {
+          const payloadPart = data.session.access_token.split(".")[1];
+          const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+          const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+          sessionId = typeof payload.session_id === "string" ? payload.session_id : null;
+        } catch {
+          return;
+        }
+        if (!sessionId || cancelled) return;
+
+        const attemptKey = `gushu:gps-login-attempt:${sessionId}`;
+        try {
+          if (localStorage.getItem(attemptKey)) return;
+          // Mark before requesting so reloads don't repeatedly trigger the prompt.
+          localStorage.setItem(attemptKey, "1");
+        } catch {
+          // Continue for this mount if local storage is unavailable.
+        }
+
+        const requestPosition = (options: PositionOptions) =>
+          new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, options);
+          });
+
+        let position: GeolocationPosition;
+        try {
+          position = await requestPosition({
+            enableHighAccuracy: true,
+            timeout: 16000,
+            maximumAge: 0,
+          });
+        } catch (firstError: any) {
+          if (firstError?.code === 1) throw firstError;
+          position = await requestPosition({
+            enableHighAccuracy: false,
+            timeout: 12000,
+            maximumAge: 0,
+          });
+        }
+
+        if (cancelled) return;
+        const { data: saved, error: saveError } = await supabase.rpc(
+          "save_my_session_location" as any,
+          {
+            p_latitude: position.coords.latitude,
+            p_longitude: position.coords.longitude,
+            p_accuracy_m: position.coords.accuracy,
+          } as any,
+        );
+        if (saveError || saved !== true) {
+          console.warn("[Gushu] Could not save latest sign-in location:", saveError);
+        }
+      } catch (error: any) {
+        if (error?.code === 1) {
+          console.info("[Gushu] Location permission was not granted; sign-in continues normally.");
+        } else {
+          console.warn("[Gushu] Automatic sign-in location capture failed:", error);
+        }
+      }
+    };
+
+    void captureLocationForLogin();
+    return () => {
+      cancelled = true;
+    };
+  }, [user.id]);
+
   // The existing 30s presence heartbeat now updates this exact Auth session too.
   // It runs only while visible; device presence adds no separate timer or request.
   useEffect(() => {
