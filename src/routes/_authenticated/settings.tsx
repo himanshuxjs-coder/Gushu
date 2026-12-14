@@ -195,6 +195,31 @@ function SettingsPage() {
     }
   }
 
+  async function removeSignedOutDevice(device: any) {
+    if (!device || device.active || device.current || sessionActionBusy) return;
+    if (!window.confirm("Remove this signed-out device and its sign-in history from this list?")) return;
+
+    setSessionActionBusy(device.key);
+    try {
+      for (const entry of device.sessions) {
+        const { data, error } = await supabase.rpc(
+          "remove_my_signed_out_session" as any,
+          { p_session_id: entry.id } as any,
+        );
+        if (error) throw error;
+        if (!data) throw new Error("This session is no longer eligible for removal. Refresh and try again.");
+      }
+      setExpandedDevice(null);
+      toast.success("Signed-out device removed from this list");
+      await loadSessions();
+    } catch (error: any) {
+      toast.error(error?.message ?? "Couldn't remove this device");
+      await loadSessions();
+    } finally {
+      setSessionActionBusy(null);
+    }
+  }
+
   async function toggleIncognito(v: boolean) {
     try {
       await setIncognitoFn({ data: { incognito: v } });
@@ -588,6 +613,20 @@ function SettingsPage() {
                         {device.sessions.length} sign-ins
                         <ChevronDown className={cn("size-3 transition-transform", isExpanded && "rotate-180")} />
                       </Button>
+                      {!device.active && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-10 w-full gap-1.5 rounded-xl border-destructive/25 px-3 text-[10px] text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive sm:h-9 sm:w-auto sm:flex-none"
+                          onClick={() => removeSignedOutDevice(device)}
+                          disabled={sessionActionBusy !== null}
+                        >
+                          {sessionActionBusy === device.key
+                            ? <Loader2 className="size-3.5 animate-spin" />
+                            : <Trash2 className="size-3.5" />}
+                          Remove device
+                        </Button>
+                      )}
                       {device.active && (
                         <Button
                           size="sm"
