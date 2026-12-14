@@ -234,17 +234,17 @@ function SettingsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
+      <main className="mx-auto w-full max-w-3xl space-y-8 px-4 py-5 sm:space-y-10 sm:px-6 sm:py-10">
         {/* Profile section */}
         <div>
-          <h1 className="font-display text-3xl tracking-tight">Your profile</h1>
+          <div className="mb-5 border-b border-border/70 pb-5"><p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">Gushu · Preferences</p><h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Your profile</h1><p className="mt-1.5 max-w-xl text-sm leading-6 text-muted-foreground">Manage your identity, privacy and account security in one place.</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Joined {new Date(me.created_at).toLocaleDateString()} · @{me.username}
             {me.verified && " · verified"}
           </p>
         </div>
 
-        <section className="rounded-2xl bg-card p-6 ring-1 ring-border">
+        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
           <div className="flex flex-col items-center gap-5 sm:flex-row">
             <Avatar name={me.display_name ?? me.username} url={me.avatar_url} size={72} />
             <div className="flex flex-1 flex-col gap-2 sm:flex-row">
@@ -266,7 +266,7 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="space-y-4 rounded-2xl bg-card p-6 ring-1 ring-border">
+        <section className="space-y-5 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
           <div className="space-y-1.5">
             <Label className="text-xs uppercase tracking-widest text-muted-foreground">Username</Label>
             <Input value={me.username} disabled />
@@ -284,19 +284,19 @@ function SettingsPage() {
           </Button>
         </section>
 
-        <Separator />
+        <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
 
         {/* Security & Privacy */}
         <div>
           <div className="flex items-center gap-2">
             <Shield className="size-5 text-muted-foreground" />
-            <h2 className="font-display text-2xl tracking-tight">Security & Privacy</h2>
+            <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Security & Privacy</h2>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Control your visibility and app security.</p>
         </div>
 
         {/* Incognito Mode */}
-        <section className="rounded-2xl bg-card p-5 ring-1 ring-border">
+        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-border sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
@@ -318,7 +318,7 @@ function SettingsPage() {
         </section>
 
         {/* Panic Lock */}
-        <section className="rounded-2xl bg-card p-5 ring-1 ring-border">
+        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-border sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <Lock className="size-4 text-muted-foreground" />
@@ -358,7 +358,7 @@ function SettingsPage() {
         </section>
 
         {/* Hidden Chats shortcut */}
-        <section className="rounded-2xl bg-card p-5 ring-1 ring-border">
+        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-border sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <EyeOff className="size-4 text-muted-foreground" />
@@ -379,7 +379,7 @@ function SettingsPage() {
         </section>
 
         {/* Active Sessions */}
-        <section className="rounded-2xl bg-card p-5 ring-1 ring-border">
+        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-border sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <MonitorCheck className="size-4 text-muted-foreground" />
