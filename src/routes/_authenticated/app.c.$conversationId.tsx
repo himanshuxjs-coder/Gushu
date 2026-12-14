@@ -123,28 +123,33 @@ function ChatPage() {
 
       navigator.geolocation.getCurrentPosition(
         async (position) => {
-          const { error } = await supabase.rpc(
-            "save_my_session_location" as any,
-            {
-              p_latitude: position.coords.latitude,
-              p_longitude: position.coords.longitude,
-              p_accuracy_m: position.coords.accuracy,
-            } as any,
-          );
-          if (error) {
+          try {
+            const { data, error } = await supabase.rpc(
+              "save_my_session_location" as any,
+              {
+                p_latitude: position.coords.latitude,
+                p_longitude: position.coords.longitude,
+                p_accuracy_m: position.coords.accuracy,
+              } as any,
+            );
+            if (error) throw error;
+            if (data !== true) {
+              throw new Error("The location provider returned a position, but the current login session could not be identified.");
+            }
+            try { localStorage.setItem(consentKey, "saved"); } catch {}
+          } catch (error) {
             console.warn("[Gushu] Could not save session location:", error);
-            toast.error("Location wasn't saved to this session.");
-            return;
+            toast.error("Location was detected but couldn't be saved. You can retry from Settings → Sessions.");
           }
-          try { localStorage.setItem(consentKey, "saved"); } catch {}
         },
         (error) => {
           if (error.code === error.PERMISSION_DENIED) {
             try { localStorage.setItem(consentKey, "denied"); } catch {}
           }
+          console.warn("[Gushu] Location request failed:", error.message);
           // Location is optional. A denial or timeout never blocks messaging.
         },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+        { enableHighAccuracy: true, timeout: 22000, maximumAge: 0 },
       );
     };
 
