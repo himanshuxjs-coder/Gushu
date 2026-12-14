@@ -52,6 +52,7 @@ function SettingsPage() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
+  const [sessionActionBusy, setSessionActionBusy] = useState<string | null>(null);
   const [expandedDevice, setExpandedDevice] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState<"none" | "set" | "remove" | "panic">("none");
 
@@ -70,8 +71,35 @@ function SettingsPage() {
     refresh();
     getIncognitoFn({ data: undefined as any }).then((r) => setIncognitoState(r.incognito)).catch(() => {});
     hasAppPinFn({ data: undefined as any }).then((r) => setAppHasPin(r.hasPin)).catch(() => {});
-    loadSessions();
+    void registerCurrentDevice().finally(() => loadSessions());
   }, []);
+
+  async function registerCurrentDevice() {
+    try {
+      let deviceKey = localStorage.getItem("gushu:device-install-id");
+      if (!deviceKey) {
+        if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+          deviceKey = crypto.randomUUID();
+        } else {
+          const bytes = new Uint8Array(16);
+          crypto.getRandomValues(bytes);
+          bytes[6] = (bytes[6] & 0x0f) | 0x40;
+          bytes[8] = (bytes[8] & 0x3f) | 0x80;
+          deviceKey = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"))
+            .join("").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+        }
+        localStorage.setItem("gushu:device-install-id", deviceKey);
+      }
+      const { error } = await supabase.rpc(
+        "register_my_device_fingerprint" as any,
+        { p_device_key: deviceKey } as any,
+      );
+      if (error) throw error;
+    } catch (error) {
+      // Session history remains usable with its browser/user-agent fallback.
+      console.warn("[Gushu] Could not register this device identity:", error);
+    }
+  }
 
   async function loadSessions() {
     setSessionsLoading(true);
@@ -89,6 +117,7 @@ function SettingsPage() {
           lastSeen: row.last_seen_at,
           ipAddress: row.ip_address,
           userAgent: ua,
+          deviceKey: row.device_key ?? null,
           latitude: row.latitude,
           longitude: row.longitude,
           accuracy: row.accuracy_m,
@@ -108,7 +137,9 @@ function SettingsPage() {
   // Keep each underlying session so its individual login time and sign-out action remain available.
   const deviceGroups = Array.from(
     sessions.reduce((groups: Map<string, any>, session: any) => {
-      const key = session.userAgent || `${session.browser}|${session.os}|${session.device}`;
+      const key = session.deviceKey
+        ? `device:${session.deviceKey}`
+        : `ua:${session.userAgent || `${session.browser}|${session.os}|${session.device}`}`;
       const existing = groups.get(key);
       if (existing) {
         existing.sessions.push(session);
@@ -169,18 +200,35 @@ function SettingsPage() {
     );
   }
 
-  async function revokeSession(sessionId: string) {
+  async function logoutDevice(device: any) {
+    if (!device?.active || sessionActionBusy) return;
+    setSessionActionBusy(device.key);
     try {
-      const { data, error } = await supabase.rpc(
-        "revoke_my_session" as any,
-        { p_session_id: sessionId } as any,
-      );
-      if (error) throw error;
-      if (!data) throw new Error("This session could not be revoked");
-      toast.success("Session signed out");
+      const otherSessions = device.sessions.filter((entry: any) => entry.active && !entry.current);
+      for (const entry of otherSessions) {
+        const { data, error } = await supabase.rpc(
+          "revoke_my_session" as any,
+          { p_session_id: entry.id } as any,
+        );
+        if (error) throw error;
+        if (!data) throw new Error("One of this device's sessions could not be revoked");
+      }
+
+      if (device.current) {
+        await unregisterPushNotifications();
+        const { error } = await supabase.auth.signOut({ scope: "local" });
+        if (error) throw error;
+        toast.success("This device has been logged out");
+        return;
+      }
+
+      toast.success("Device logged out");
       await loadSessions();
     } catch (error: any) {
-      toast.error(error?.message ?? "Couldn't sign out this session");
+      toast.error(error?.message ?? "Couldn't log out this device");
+      await loadSessions();
+    } finally {
+      setSessionActionBusy(null);
     }
   }
 
@@ -228,9 +276,18 @@ function SettingsPage() {
   }
 
   async function signOutEverywhere() {
-    await unregisterPushNotifications();
-    await supabase.auth.signOut({ scope: "global" });
-    toast.success("Signed out on every device");
+    if (sessionActionBusy) return;
+    setSessionActionBusy("all");
+    try {
+      await unregisterPushNotifications();
+      const { error } = await supabase.auth.signOut({ scope: "global" });
+      if (error) throw error;
+      toast.success("Signed out on every device");
+    } catch (error: any) {
+      toast.error(error?.message ?? "Couldn't sign out everywhere");
+    } finally {
+      setSessionActionBusy(null);
+    }
   }
 
   async function save() {
@@ -543,6 +600,20 @@ function SettingsPage() {
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1 self-end sm:self-center">
+                      {device.active && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 gap-1.5 border-destructive/25 px-2.5 text-[10px] text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
+                          onClick={() => logoutDevice(device)}
+                          disabled={sessionActionBusy !== null}
+                        >
+                          {sessionActionBusy === device.key
+                            ? <Loader2 className="size-3 animate-spin" />
+                            : <LogOut className="size-3" />}
+                          Log out
+                        </Button>
+                      )}
                       <Button
                         size="icon"
                         variant="ghost"
@@ -581,11 +652,7 @@ function SettingsPage() {
                                 </p>
                               )}
                             </div>
-                            {entry.active && !entry.current && (
-                              <Button size="sm" variant="outline" className="h-7 gap-1 text-[10px] text-destructive hover:text-destructive" onClick={() => revokeSession(entry.id)}>
-                                <LogOut className="size-3" /> Sign out
-                              </Button>
-                            )}
+
                           </div>
                         ))}
                       </div>
@@ -597,7 +664,7 @@ function SettingsPage() {
 
               <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
                 Network IP is not GPS. VPNs, mobile carriers and shared networks can make the apparent location inaccurate.
-                Sign-in history is recorded from the time this feature is enabled; older ended sessions cannot be reconstructed.
+                Device grouping now uses a persistent ID for this browser/app installation. Sessions created before this update may still be grouped by browser details until that device opens Settings again.
               </p>
               <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
                 GPS is requested only after you choose to share it, and is captured once for this sign-in. Gushu does not track location in the background.
@@ -617,8 +684,9 @@ function SettingsPage() {
                 variant="outline"
                 className="mt-3 gap-1.5 text-destructive hover:text-destructive"
                 onClick={signOutEverywhere}
+                disabled={sessionActionBusy !== null}
               >
-                <LogOut className="size-3.5" /> Log out everywhere
+                {sessionActionBusy === "all" ? <Loader2 className="size-3.5 animate-spin" /> : <LogOut className="size-3.5" />} Log out everywhere
               </Button>
             </div>
           </div>
