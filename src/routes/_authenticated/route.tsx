@@ -18,17 +18,8 @@ export const Route = createFileRoute("/_authenticated")({
 
     const user = sessionData.session.user;
 
-    if (navigator.onLine) {
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (!profileError && !profile) {
-        await supabase.auth.signOut({ scope: "local" });
-        throw redirect({ to: "/auth", replace: true });
-      }
-    }
+    // Session validation is local and fast. Profile hydration happens in the
+    // app shell; a second blocking database round-trip delayed every login.
 
     return { user };
   },
