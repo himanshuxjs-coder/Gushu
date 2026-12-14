@@ -219,12 +219,10 @@ function ChatPage() {
       void writeCachedPrivacySettings(meId, conversationId, settings).catch(() => {});
       return settings;
     },
-    staleTime: 0,
-    // Shared locks must reach the other participant even when Postgres Changes
-    // cannot deliver that participant's row because of row-level security.
-    // Poll only while this chat is open; React Query pauses in the background.
-    refetchInterval: 2000,
-    refetchIntervalInBackground: false,
+    // Settings are warmed before navigation and then kept fresh by the
+    // conversation_settings Realtime subscription. Avoid a 2-second polling
+    // loop: it creates constant reads while a chat is open.
+    staleTime: 10_000,
     retry: 1,
     retryDelay: 500,
     refetchOnWindowFocus: true,
@@ -1292,6 +1290,12 @@ function ChatPage() {
         void queryClient.invalidateQueries({
           queryKey: ["conversations"],
           exact: true,
+        });
+        // Re-check privacy settings once after socket recovery; no timer/polling.
+        void queryClient.invalidateQueries({
+          queryKey: ["conv-settings", conversationId],
+          exact: true,
+          refetchType: "active",
         });
       },
       () => {
