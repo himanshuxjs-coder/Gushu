@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader as Loader2, Upload, Trash2, Shield, Eye, EyeOff, Lock, LogOut, Smartphone, MonitorCheck, EyeOff as Hidden } from "lucide-react";
+import { ArrowLeft, Loader as Loader2, Upload, Trash2, Shield, EyeOff, Lock, LogOut, Smartphone, MonitorCheck, MapPin, Clock3 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +50,7 @@ function SettingsPage() {
   const [incognito, setIncognitoState] = useState(false);
   const [appHasPin, setAppHasPin] = useState(false);
   const [sessions, setSessions] = useState<any[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
   const [pinMode, setPinMode] = useState<"none" | "set" | "remove" | "panic">("none");
 
   async function refresh() {
@@ -71,22 +72,44 @@ function SettingsPage() {
   }, []);
 
   async function loadSessions() {
+    setSessionsLoading(true);
     try {
-      const { data } = await supabase.auth.admin?.listUsers?.() as any;
-      // Fallback: use mfa
-      const sessions = await supabase.auth.getSession();
-      const now = new Date();
-      const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
-      const isMobile = /mobile|android|iphone|ipad/i.test(ua);
-      setSessions([{
-        id: "current",
-        device: isMobile ? "Mobile" : "Desktop",
-        browser: getBrowser(ua),
-        os: getOS(ua),
-        loginDate: now.toISOString(),
-        current: true,
-      }]);
-    } catch {}
+      const { data, error } = await supabase.rpc("get_my_session_activity" as any);
+      if (error) throw error;
+      setSessions((data ?? []).map((row: any) => {
+        const ua = row.user_agent ?? "";
+        return {
+          id: row.session_id,
+          device: /android|iphone|ipad|mobile/i.test(ua) ? "Mobile" : "Desktop",
+          browser: getBrowser(ua),
+          os: getOS(ua),
+          loginDate: row.login_at,
+          lastSeen: row.last_seen_at,
+          ipAddress: row.ip_address,
+          active: row.is_active,
+          current: row.is_current,
+        };
+      }));
+    } catch (error: any) {
+      toast.error(error?.message ?? "Couldn't load session activity");
+    } finally {
+      setSessionsLoading(false);
+    }
+  }
+
+  async function revokeSession(sessionId: string) {
+    try {
+      const { data, error } = await supabase.rpc(
+        "revoke_my_session" as any,
+        { p_session_id: sessionId } as any,
+      );
+      if (error) throw error;
+      if (!data) throw new Error("This session could not be revoked");
+      toast.success("Session signed out");
+      await loadSessions();
+    } catch (error: any) {
+      toast.error(error?.message ?? "Couldn't sign out this session");
+    }
   }
 
   async function toggleIncognito(v: boolean) {
@@ -371,71 +394,93 @@ function SettingsPage() {
           </div>
         </section>
 
-        {/* Active Sessions */}
+        {/* Active sessions and recent sign-ins */}
         <section className="rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:p-6">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
-              <MonitorCheck className="size-4 text-muted-foreground" />
+            <div className="mt-0.5 grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+              <MonitorCheck className="size-[18px]" />
             </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium">Active Sessions</p>
-              <p className="mt-0.5 mb-3 text-xs text-muted-foreground">Devices that have accessed your account.</p>
-              <div className="space-y-2">
-                {sessions.map((s) => (
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold">Sessions & sign-in history</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Devices currently signed in and sign-ins from the last 7 days.
+                  </p>
+                </div>
+                <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  {sessions.filter((session) => session.active).length} active
+                </span>
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                {sessionsLoading ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" /> Loading account sessions…
+                  </div>
+                ) : sessions.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">
+                    No session activity is available yet.
+                  </div>
+                ) : sessions.map((session) => (
                   <div
-                    key={s.id}
+                    key={session.id}
                     className={cn(
-                      "flex items-center justify-between rounded-xl border border-border p-3",
-                      s.current && "ring-1 ring-primary/30",
+                      "flex flex-col gap-3 rounded-xl border border-border/80 bg-background/60 p-3.5 sm:flex-row sm:items-center sm:justify-between",
+                      session.current && "border-primary/30 ring-1 ring-primary/15",
                     )}
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="grid size-8 place-items-center rounded-full bg-muted">
-                        {s.device === "Mobile" ? (
-                          <Smartphone className="size-4 text-muted-foreground" />
-                        ) : (
-                          <MonitorCheck className="size-4 text-muted-foreground" />
-                        )}
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-muted">
+                        {session.device === "Mobile"
+                          ? <Smartphone className="size-4 text-muted-foreground" />
+                          : <MonitorCheck className="size-4 text-muted-foreground" />}
                       </div>
-                      <div>
-                        <p className="text-xs font-medium">
-                          {s.browser} · {s.os}
-                          {s.current && (
-                            <span className="ml-2 rounded-full bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-500">
-                              Current
-                            </span>
-                          )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-xs font-semibold">{session.browser} · {session.os}</p>
+                          {session.current && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">This device</span>}
+                          <span className={cn(
+                            "rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider",
+                            session.active
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                              : "bg-muted text-muted-foreground",
+                          )}>{session.active ? "Active" : "Signed out"}</span>
+                        </div>
+                        <p className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                          <Clock3 className="size-3 shrink-0" />
+                          Signed in {new Date(session.loginDate).toLocaleString()}
+                          {session.active && session.lastSeen && <> · Last active {new Date(session.lastSeen).toLocaleString()}</>}
                         </p>
-                        <p className="text-[10px] text-muted-foreground">
-                          Logged in {new Date(s.loginDate).toLocaleDateString()}
+                        <p className="mt-1 flex items-center gap-1.5 break-all text-[10px] text-muted-foreground">
+                          <MapPin className="size-3 shrink-0" />
+                          Network IP: {session.ipAddress || "Not available"}
                         </p>
                       </div>
                     </div>
-                    {!s.current && (
+                    {session.active && !session.current && (
                       <Button
                         size="sm"
-                        variant="ghost"
-                        className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
-                        onClick={async () => {
-                          await supabase.auth.signOut({ scope: "others" });
-                          toast.success("Other sessions signed out");
-                          loadSessions();
-                        }}
+                        variant="outline"
+                        className="h-8 shrink-0 gap-1.5 self-start text-xs text-destructive hover:text-destructive sm:self-center"
+                        onClick={() => revokeSession(session.id)}
                       >
-                        <LogOut className="size-3" />
-                        Sign out
+                        <LogOut className="size-3.5" /> Sign out
                       </Button>
                     )}
                   </div>
                 ))}
               </div>
+
+              <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
+                Network IP is not GPS. VPNs, mobile carriers and shared networks can make the apparent location inaccurate.
+                Sign-in history is recorded from the time this feature is enabled; older ended sessions cannot be reconstructed.
+              </p>
               <Button
                 size="sm"
                 variant="outline"
                 className="mt-3 gap-1.5 text-destructive hover:text-destructive"
-                onClick={async () => {
-                  await signOutEverywhere();
-                }}
+                onClick={signOutEverywhere}
               >
                 <LogOut className="size-3.5" /> Log out everywhere
               </Button>
