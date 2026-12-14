@@ -271,9 +271,20 @@ function RootComponent() {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+      if (event === "SIGNED_IN") {
+        // The sign-in flow already navigates to /app. Invalidating the router
+        // here starts a duplicate authenticated-route check during that move.
+        return;
+      }
+      if (event === "SIGNED_OUT") {
+        queryClient.clear();
+        void router.invalidate();
+        return;
+      }
+      if (event === "USER_UPDATED") {
+        void router.invalidate();
+        void queryClient.invalidateQueries({ queryKey: ["me"] });
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, [router, queryClient]);
