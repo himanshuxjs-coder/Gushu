@@ -37,6 +37,12 @@ create trigger capture_account_session_login
 after insert on auth.sessions
 for each row execute function private.capture_account_session_login();
 
+-- Preserve sessions that were already active when session history was introduced.
+insert into public.account_session_history (session_id, user_id, login_at, ip, user_agent)
+select id, user_id, coalesce(created_at, now()), ip, user_agent
+from auth.sessions
+on conflict (session_id) do nothing;
+
 create or replace function public.get_my_session_activity()
 returns table (
   session_id uuid,
