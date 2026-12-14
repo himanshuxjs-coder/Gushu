@@ -2062,7 +2062,7 @@ function ChatPage() {
       ) : isLocked || isHiddenLocked ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
           <div className="rounded-full bg-slate-400/10 p-4">
-            {isHiddenLocked ? <KeyRound className="size-10 text-slate-400" /> : <Lock className="size-10 text-amber-400" />}
+            {isHiddenLocked ? <KeyRound className="size-10 text-slate-600 dark:text-slate-400" /> : <Lock className="size-10 text-amber-700 dark:text-amber-400" />}
           </div>
           <div>
             <h3 className="font-display text-xl text-foreground">
@@ -2201,7 +2201,7 @@ function ChatPage() {
                 if (m.message_type === "system") {
                   return (
                     <div key={m.id} className="flex justify-center my-6">
-                      <span className="px-4 py-1.5 bg-neutral-800/40 backdrop-blur-sm border border-white/5 text-black dark:text-white text-[10px] rounded-full uppercase tracking-widest font-semibold shadow-xl">
+                      <span className="px-4 py-1.5 bg-card/90 border border-border text-foreground shadow-sm text-[10px] rounded-full uppercase tracking-widest font-semibold shadow-xl">
                         {m.content}
                       </span>
                     </div>
@@ -2256,7 +2256,7 @@ function ChatPage() {
                   <div key={upload.uploadId} className="flex w-full justify-start py-1 animate-in fade-in slide-in-from-bottom-2 duration-300">
                     <div className={cn("w-[min(82%,22rem)] rounded-2xl rounded-tl-md border px-3.5 py-3 transition-all duration-300 ease-out", upload.action === "failed" ? "border-red-400/25 bg-red-500/[0.06]" : "border-violet-400/25 bg-violet-500/[0.07] shadow-[0_0_18px_rgba(168,85,247,0.10)]")}>
                       <div className="flex items-center gap-2.5">
-                        <div className={cn("grid size-9 shrink-0 place-items-center rounded-xl ring-1", upload.action === "failed" ? "bg-red-500/10 text-red-400 ring-red-400/20" : "bg-violet-500/15 text-violet-400 ring-violet-400/20")}>
+                        <div className={cn("grid size-9 shrink-0 place-items-center rounded-xl ring-1", upload.action === "failed" ? "bg-red-500/10 text-red-400 ring-red-400/20" : "bg-violet-500/15 text-violet-700 dark:text-violet-400 ring-violet-400/20")}>
                           <MediaIcon className="size-4" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -2267,13 +2267,13 @@ function ChatPage() {
                           <button type="button" onClick={() => setPendingUploads((current) => { const next = { ...current }; delete next[upload.uploadId]; return next; })} className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-400" aria-label="Dismiss failed upload" title="Remove">
                             <X className="size-4" />
                           </button>
-                        ) : <span className="shrink-0 text-xs font-bold tabular-nums text-violet-400">{upload.progress}%</span>}
+                        ) : <span className="shrink-0 text-xs font-bold tabular-nums text-violet-700 dark:text-violet-400">{upload.progress}%</span>}
                       </div>
                       {upload.action !== "failed" && <>
                         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-violet-500/15">
                           <div className="h-full rounded-full bg-gradient-to-r from-violet-500 via-purple-400 to-fuchsia-300 transition-[width] duration-300 ease-out" style={{ width: upload.progress + "%" }} />
                         </div>
-                        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-violet-300/80">
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-violet-700/80 dark:text-violet-300/80">
                           <UploadCloud className="size-3" />
                           <span>{upload.action === "complete" ? "Preparing media…" : "Uploading · updates live"}</span>
                         </div>
