@@ -147,7 +147,7 @@ function AppShell() {
 
     const syncActiveConversation = async () => {
       if (disposed) return;
-      if (document.visibilityState !== "visible" || !document.hasFocus()) {
+      if (document.visibilityState !== "visible") {
         await supabase.rpc("clear_active_conversation", { p_conversation_id: conversationId });
         return;
       }
@@ -160,17 +160,12 @@ function AppShell() {
     void syncActiveConversation();
     heartbeatTimer = setInterval(() => void syncActiveConversation(), 15000);
     const handleVisibility = () => void syncActiveConversation();
-    const handleWindowFocus = () => void syncActiveConversation();
     document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("focus", handleWindowFocus);
-    window.addEventListener("blur", handleWindowFocus);
 
     return () => {
       disposed = true;
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("focus", handleWindowFocus);
-      window.removeEventListener("blur", handleWindowFocus);
       void supabase.rpc("clear_active_conversation", { p_conversation_id: conversationId });
       (window as Window & { __GUSHU_CHAT_OPEN__?: boolean }).__GUSHU_CHAT_OPEN__ = false;
       setActiveConversationId(null);
