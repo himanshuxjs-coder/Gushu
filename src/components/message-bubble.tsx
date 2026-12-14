@@ -60,10 +60,30 @@ export type Message = {
 const DEFAULT_REACTIONS = ["❤️", "😂", "🔥", "👍", "😮", "😢"];
 
 function LinkifiedText({ text }: { text: string }) {
-  const urlPattern = /(https?:\/\/[^\s<>]+|ftp:\/\/[^\s<>]+|www\.[^\s<>]+|(?<![@\w])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s<>]*)?)/gi;
+  // Only recognize explicit web protocols, www links, or domains with a
+  // plausible public TLD. A random dot in ordinary text (for example "a.b")
+  // must never turn the surrounding text into a clickable link.
+  const urlPattern = /(?:https?:\/\/|ftp:\/\/|www\.)[^\s<>]+|(?<![@\w])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s<>]*)?/gi;
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
+
+  const isValidLink = (candidate: string) => {
+    const href = /^(https?|ftp):\/\//i.test(candidate) ? candidate : `https://${candidate}`;
+    try {
+      const parsed = new URL(href);
+      if (!["http:", "https:", "ftp:"].includes(parsed.protocol)) return false;
+      const host = parsed.hostname.toLowerCase();
+      // Permit IPv4 hosts, otherwise require a multi-character alphabetic
+      // public suffix. This rejects pseudo-domains such as "a.b".
+      const isIPv4 = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host);
+      const labels = host.split(".");
+      const tld = labels.at(-1) ?? "";
+      return isIPv4 || (labels.length >= 2 && tld.length >= 2 && /^[a-z]{2,63}$/.test(tld));
+    } catch {
+      return false;
+    }
+  };
 
   while ((match = urlPattern.exec(text)) !== null) {
     const raw = match[0];
@@ -73,6 +93,7 @@ function LinkifiedText({ text }: { text: string }) {
       trailing = url.slice(-1) + trailing;
       url = url.slice(0, -1);
     }
+    if (!url || !isValidLink(url)) continue;
     if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
     const href = /^(https?|ftp):\/\//i.test(url) ? url : `https://${url}`;
     parts.push(
