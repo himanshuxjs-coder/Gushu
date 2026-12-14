@@ -97,6 +97,7 @@ public class MainActivity extends BridgeActivity {
         // Optimize WebView settings for maximum performance (Buttery Smooth)
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setGeolocationEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
