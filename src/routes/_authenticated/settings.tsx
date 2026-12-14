@@ -281,7 +281,7 @@ function SettingsPage() {
     try {
       await unregisterPushNotifications();
       const { error: tokenError } = await supabase.rpc("unregister_all_my_push_tokens" as any);
-      if (tokenError) throw tokenError;
+      if (tokenError) console.warn("[Gushu] Could not clear every push token before global logout:", tokenError);
       const { error } = await supabase.auth.signOut({ scope: "global" });
       if (error) throw error;
       toast.success("Signed out on every device");
