@@ -501,7 +501,7 @@ function SettingsPage() {
                   <div
                     key={device.key}
                     className={cn(
-                      "flex flex-col gap-3 rounded-xl border border-border/80 bg-background/60 p-3.5 sm:flex-row sm:items-center sm:justify-between",
+                      "flex flex-col gap-3 rounded-xl border border-border/80 bg-background/60 p-3.5",
                       session.current && "border-primary/30 ring-1 ring-primary/15",
                     )}
                   >
@@ -574,6 +574,12 @@ function SettingsPage() {
                                 {entry.current ? " · This device" : ""}
                                 {entry.ipAddress ? ` · IP ${entry.ipAddress}` : ""}
                               </p>
+                              {entry.latitude != null && entry.longitude != null && (
+                                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                                  GPS: {Number(entry.latitude).toFixed(5)}, {Number(entry.longitude).toFixed(5)}
+                                  {entry.accuracy != null ? ` · ±${Math.round(entry.accuracy)} m` : ""}
+                                </p>
+                              )}
                             </div>
                             {entry.active && !entry.current && (
                               <Button size="sm" variant="outline" className="h-7 gap-1 text-[10px] text-destructive hover:text-destructive" onClick={() => revokeSession(entry.id)}>
