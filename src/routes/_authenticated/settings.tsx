@@ -523,7 +523,7 @@ function SettingsPage() {
                   <div
                     key={device.key}
                     className={cn(
-                      "overflow-hidden rounded-2xl border border-border/80 bg-background/70 p-3 shadow-sm sm:p-4",
+                      "-mx-1 overflow-hidden rounded-2xl border border-border/80 bg-background/70 p-3 shadow-sm sm:mx-0 sm:p-4",
                       session.current && "border-primary/30 ring-1 ring-primary/15",
                     )}
                   >
