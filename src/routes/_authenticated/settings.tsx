@@ -450,7 +450,7 @@ function SettingsPage() {
                         <p className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
                           <Clock3 className="size-3 shrink-0" />
                           Signed in {new Date(session.loginDate).toLocaleString()}
-                          {session.active && session.lastSeen && <> · Last active {new Date(session.lastSeen).toLocaleString()}</>}
+                          {session.active && session.lastSeen && <> · Last refreshed {new Date(session.lastSeen).toLocaleString()}</>}
                         </p>
                         <p className="mt-1 flex items-center gap-1.5 break-all text-[10px] text-muted-foreground">
                           <MapPin className="size-3 shrink-0" />
@@ -532,10 +532,10 @@ function getBrowser(ua: string) {
 }
 
 function getOS(ua: string) {
+  if (ua.includes("Android")) return "Android";
+  if (ua.includes("iPhone") || ua.includes("iPad")) return "iOS";
   if (ua.includes("Windows")) return "Windows";
   if (ua.includes("Mac")) return "macOS";
   if (ua.includes("Linux")) return "Linux";
-  if (ua.includes("Android")) return "Android";
-  if (ua.includes("iPhone") || ua.includes("iPad")) return "iOS";
   return "Unknown OS";
 }
