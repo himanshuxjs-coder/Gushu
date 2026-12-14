@@ -124,6 +124,7 @@ function SettingsPage() {
           locationCapturedAt: row.location_captured_at,
           active: row.is_active,
           current: row.is_current,
+          online: row.is_online === true,
         };
       }));
     } catch (error: any) {
@@ -145,6 +146,7 @@ function SettingsPage() {
         existing.sessions.push(session);
         existing.active = existing.active || session.active;
         existing.current = existing.current || session.current;
+        existing.online = existing.online || session.online;
         if (session.current) existing.primary = session;
       } else {
         groups.set(key, {
@@ -153,6 +155,7 @@ function SettingsPage() {
           sessions: [session],
           active: session.active,
           current: session.current,
+          online: session.online,
         });
       }
       return groups;
@@ -603,7 +606,10 @@ function SettingsPage() {
                         {session.device === "Mobile" ? <Smartphone className="size-[18px]" /> : <MonitorCheck className="size-[18px]" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold">{session.browser} · {session.os}{session.current ? " · This device" : ""}</p>
+                        <p className="flex min-w-0 items-center gap-1.5 truncate text-xs font-semibold">
+                          <span className={cn("size-2 shrink-0 rounded-full", device.online ? "bg-emerald-500" : "bg-red-500")} aria-label={device.online ? "Online now" : "Offline"} />
+                          <span className="truncate">{session.browser} · {session.os}{session.current ? " · This device" : ""}</span>
+                        </p>
                         <p className="mt-0.5 truncate text-[10px] text-muted-foreground">Last login: {new Date(session.lastSeen || session.loginDate).toLocaleString()}</p>
                         <p className="truncate text-[10px] text-muted-foreground">IP: {session.ipAddress || "Not available"}</p>
                       </div>
@@ -611,13 +617,14 @@ function SettingsPage() {
                     </button>
                     <div className={cn("hidden sm:block", isExpanded && "block")}>
                     <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
-                      <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary sm:size-10">
+                      <div className="hidden size-9 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary sm:grid sm:size-10">
                         {session.device === "Mobile"
                           ? <Smartphone className="size-[18px]" />
                           : <MonitorCheck className="size-[18px]" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+                          <span className={cn("size-2 shrink-0 rounded-full", device.online ? "bg-emerald-500" : "bg-red-500")} aria-label={device.online ? "Online now" : "Offline"} />
                           <p className="text-xs font-semibold leading-5 sm:text-sm">{session.browser} · {session.os}</p>
                           {session.current && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">THIS DEVICE</span>}
                           <span className={cn(
@@ -627,11 +634,11 @@ function SettingsPage() {
                               : "bg-muted text-muted-foreground",
                           )}>{session.active ? "ACTIVE" : "SIGNED OUT"}</span>
                         </div>
-                        <p className="mt-1 flex items-center gap-1.5 text-[10px] leading-4 text-muted-foreground">
+                        <p className="mt-1 hidden items-center gap-1.5 text-[10px] leading-4 text-muted-foreground sm:flex">
                           <Clock3 className="size-3 shrink-0" />
                           <span className="min-w-0 break-words">Signed in {new Date(session.loginDate).toLocaleString()}</span>
                         </p>
-                        <p className="mt-1 flex items-start gap-1.5 text-[10px] leading-4 text-muted-foreground">
+                        <p className="mt-1 hidden items-start gap-1.5 text-[10px] leading-4 text-muted-foreground sm:flex">
                           <MapPin className="mt-0.5 size-3 shrink-0" />
                           <span className="min-w-0 break-all">IP: {session.ipAddress || "Not available"}</span>
                         </p>
