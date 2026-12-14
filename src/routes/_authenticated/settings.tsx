@@ -17,6 +17,7 @@ import { PinDialog } from "@/components/pin-dialog";
 import { updateMyProfile } from "@/lib/profiles.functions";
 import { setIncognito, getIncognito, setAppPin, hasAppPin, removeAppPin, verifyAppPin, setPanicLocked } from "@/lib/privacy.functions";
 import { unregisterPushNotifications } from "@/lib/notification-service";
+import { getAccuratePosition } from "@/lib/accurate-geolocation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -177,30 +178,10 @@ function SettingsPage() {
       return;
     }
 
-    const requestPosition = (options: PositionOptions) =>
-      new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, options);
-      });
-
     setGpsBusy(true);
     try {
-      let position: GeolocationPosition;
-      try {
-        position = await requestPosition({
-          enableHighAccuracy: true,
-          timeout: 22000,
-          maximumAge: 0,
-        });
-      } catch (firstError: any) {
-        // If satellite-level accuracy is unavailable, allow the device/browser's
-        // network-assisted location provider to return a usable position.
-        if (firstError?.code === 1) throw firstError;
-        position = await requestPosition({
-          enableHighAccuracy: false,
-          timeout: 18000,
-          maximumAge: 0,
-        });
-      }
+      // Collect improving high-accuracy fixes for up to 45 seconds.
+      const position = await getAccuratePosition();
 
       const { data, error } = await supabase.rpc(
         "save_my_session_location" as any,
@@ -215,7 +196,7 @@ function SettingsPage() {
         throw new Error("Location was detected, but Gushu couldn't save the latest account location. Retry in a moment.");
       }
 
-      toast.success("Latest account location updated");
+      toast.success(`Latest location updated (±${Math.round(position.coords.accuracy)}m accuracy)`);
       await loadSessions();
     } catch (error: any) {
       if (error?.code === 1) {
