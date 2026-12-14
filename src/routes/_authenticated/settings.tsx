@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader as Loader2, Upload, Trash2, Shield, EyeOff, Lock, LogOut, Smartphone, MonitorCheck, MapPin, Clock3 } from "lucide-react";
+import { ArrowLeft, Loader as Loader2, Upload, Trash2, Shield, EyeOff, Lock, LogOut, Smartphone, MonitorCheck, MapPin, Clock3, MoreVertical, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +52,7 @@ function SettingsPage() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
+  const [expandedDevice, setExpandedDevice] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState<"none" | "set" | "remove" | "panic">("none");
 
   async function refresh() {
@@ -87,6 +88,7 @@ function SettingsPage() {
           loginDate: row.login_at,
           lastSeen: row.last_seen_at,
           ipAddress: row.ip_address,
+          userAgent: ua,
           latitude: row.latitude,
           longitude: row.longitude,
           accuracy: row.accuracy_m,
@@ -101,6 +103,35 @@ function SettingsPage() {
       setSessionsLoading(false);
     }
   }
+
+  // Collapse repeated sign-ins from the same browser/device into one device card.
+  // Keep each underlying session so its individual login time and sign-out action remain available.
+  const deviceGroups = Array.from(
+    sessions.reduce((groups: Map<string, any>, session: any) => {
+      const key = session.userAgent || `${session.browser}|${session.os}|${session.device}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.sessions.push(session);
+        existing.active = existing.active || session.active;
+        existing.current = existing.current || session.current;
+        if (session.current) existing.primary = session;
+      } else {
+        groups.set(key, {
+          key,
+          primary: session,
+          sessions: [session],
+          active: session.active,
+          current: session.current,
+        });
+      }
+      return groups;
+    }, new Map()).values(),
+  ).map((group: any) => ({
+    ...group,
+    sessions: group.sessions.sort((a: any, b: any) =>
+      new Date(b.loginDate).getTime() - new Date(a.loginDate).getTime()
+    ),
+  }));
 
   function updateGpsLocation() {
     if (!navigator.geolocation) {
@@ -450,7 +481,7 @@ function SettingsPage() {
                   </p>
                 </div>
                 <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                  {sessions.filter((session) => session.active).length} active
+                  {deviceGroups.filter((device: any) => device.active).length} devices active
                 </span>
               </div>
 
@@ -463,9 +494,12 @@ function SettingsPage() {
                   <div className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">
                     No session activity is available yet.
                   </div>
-                ) : sessions.map((session) => (
+                ) : deviceGroups.map((device: any) => {
+                  const session = device.primary;
+                  const isExpanded = expandedDevice === device.key;
+                  return (
                   <div
-                    key={session.id}
+                    key={device.key}
                     className={cn(
                       "flex flex-col gap-3 rounded-xl border border-border/80 bg-background/60 p-3.5 sm:flex-row sm:items-center sm:justify-between",
                       session.current && "border-primary/30 ring-1 ring-primary/15",
@@ -508,18 +542,51 @@ function SettingsPage() {
                         </p>
                       </div>
                     </div>
-                    {session.active && !session.current && (
+                    <div className="flex shrink-0 items-center gap-1 self-end sm:self-center">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-8 rounded-lg"
+                        aria-label={isExpanded ? "Hide sign-in history" : "Show sign-in history"}
+                        onClick={() => setExpandedDevice(isExpanded ? null : device.key)}
+                      >
+                        <MoreVertical className="size-4" />
+                      </Button>
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="h-8 shrink-0 gap-1.5 self-start text-xs text-destructive hover:text-destructive sm:self-center"
-                        onClick={() => revokeSession(session.id)}
+                        variant="ghost"
+                        className="h-8 gap-1 px-2 text-[10px]"
+                        onClick={() => setExpandedDevice(isExpanded ? null : device.key)}
                       >
-                        <LogOut className="size-3.5" /> Sign out
+                        {device.sessions.length} sign-ins
+                        <ChevronDown className={cn("size-3 transition-transform", isExpanded && "rotate-180")} />
                       </Button>
+                    </div>
+                    {isExpanded && (
+                      <div className="mt-3 space-y-2 border-t border-border/70 pt-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Sign-in history for this device</p>
+                        {device.sessions.map((entry: any) => (
+                          <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-2">
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-medium">{new Date(entry.loginDate).toLocaleString()}</p>
+                              <p className="mt-0.5 text-[10px] text-muted-foreground">
+                                {entry.active ? "Active session" : "Signed out"}
+                                {entry.current ? " · This device" : ""}
+                                {entry.ipAddress ? ` · IP ${entry.ipAddress}` : ""}
+                              </p>
+                            </div>
+                            {entry.active && !entry.current && (
+                              <Button size="sm" variant="outline" className="h-7 gap-1 text-[10px] text-destructive hover:text-destructive" onClick={() => revokeSession(entry.id)}>
+                                <LogOut className="size-3" /> Sign out
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
-                ))}
+                );
+                })}
               </div>
 
               <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
