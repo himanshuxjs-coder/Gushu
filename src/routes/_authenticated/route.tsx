@@ -109,6 +109,7 @@ function AuthenticatedLayout() {
         let sessionId: string | null = null;
         try {
           const payloadPart = data.session.access_token.split(".")[1];
+          if (!payloadPart) return;
           const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
           const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
           sessionId = typeof payload.session_id === "string" ? payload.session_id : null;
