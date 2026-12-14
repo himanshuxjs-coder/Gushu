@@ -1309,3 +1309,41 @@
     scale: 1;
   }
 }
+
+/* Press feedback for every navigation row and result card, not just buttons. */
+@layer base {
+  a:active,
+  [role="button"]:active,
+  [role="option"]:active,
+  [role="menuitem"]:active,
+  .interactive-row:active,
+  .conversation-row:active {
+    scale: 0.985;
+    background-color: color-mix(in srgb, var(--muted), transparent 18%);
+    transition-duration: 80ms;
+  }
+
+  a,
+  [role="button"],
+  [role="option"],
+  [role="menuitem"],
+  .interactive-row,
+  .conversation-row {
+    transform-origin: center;
+    transition:
+      scale 120ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a:active,
+  [role="button"]:active,
+  [role="option"]:active,
+  [role="menuitem"]:active,
+  .interactive-row:active,
+  .conversation-row:active {
+    scale: 1;
+  }
+}
