@@ -80,6 +80,57 @@ function ChatPage() {
   const navigate = useNavigate();
   const { user } = Route.useRouteContext();
   const meId = user.id;
+
+  // Ask once per account/device when the first conversation is opened.
+  // Location is captured only after explicit consent and attached to this auth session.
+  useEffect(() => {
+    if (typeof window === "undefined" || !meId) return;
+    const consentKey = `gushu:gps-session-consent:${meId}`;
+    try {
+      if (localStorage.getItem(consentKey)) return;
+    } catch {
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      try { localStorage.setItem(consentKey, "unavailable"); } catch {}
+      return;
+    }
+
+    const accepted = window.confirm(
+      "Allow Gushu to access this device's location once and save it to this sign-in in Settings → Sessions? Your coordinates are visible only to you. You can choose Not now; chats will still work."
+    );
+    if (!accepted) {
+      try { localStorage.setItem(consentKey, "declined"); } catch {}
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { error } = await supabase.rpc(
+          "save_my_session_location" as any,
+          {
+            p_latitude: position.coords.latitude,
+            p_longitude: position.coords.longitude,
+            p_accuracy_m: position.coords.accuracy,
+          } as any,
+        );
+        if (error) {
+          console.warn("[Gushu] Could not save session location:", error);
+          toast.error("Location wasn't saved to this session.");
+          return;
+        }
+        try { localStorage.setItem(consentKey, "saved"); } catch {}
+      },
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) {
+          try { localStorage.setItem(consentKey, "denied"); } catch {}
+        }
+        // Location is optional. A denial or timeout never blocks messaging.
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }, [meId]);
   const currentUserVerified = useQuery({
     queryKey: ["me"],
     staleTime: 60000,
