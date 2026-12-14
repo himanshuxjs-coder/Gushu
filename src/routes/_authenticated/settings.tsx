@@ -234,18 +234,40 @@ function SettingsPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl space-y-8 px-4 py-5 sm:space-y-10 sm:px-6 sm:py-10">
+      <main className="relative mx-auto w-full max-w-4xl space-y-8 px-4 py-5 sm:space-y-10 sm:px-6 sm:py-9">
+        {/* Settings hero */}
+        <section className="relative isolate overflow-hidden rounded-[28px] border border-primary/20 bg-card px-5 py-6 shadow-lg shadow-primary/[0.06] sm:px-8 sm:py-8">
+          <div className="pointer-events-none absolute -right-16 -top-24 -z-10 size-72 rounded-full bg-primary/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-28 left-1/3 -z-10 size-56 rounded-full bg-emerald-400/10 blur-3xl" />
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
+                <span className="size-1.5 rounded-full bg-primary shadow-[0_0_10px_hsl(var(--primary))]" />
+                Gushu control center
+              </div>
+              <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Settings<span className="text-primary">.</span></h1>
+              <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">Your account, your privacy, your rules. Make Gushu work the way you want.</p>
+              <p className="mt-4 text-xs font-medium text-muted-foreground">
+                @{me.username} <span className="mx-1.5 opacity-40">·</span> Member since {new Date(me.created_at).toLocaleDateString()}
+                {me.verified && <span className="ml-2 rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">Verified</span>}
+              </p>
+            </div>
+            <div className="hidden size-16 shrink-0 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary shadow-inner sm:grid">
+              <Shield className="size-7" />
+            </div>
+          </div>
+        </section>
+
         {/* Profile section */}
-        <div>
-          <div className="mb-5 border-b border-border/70 pb-5"><p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">Gushu · Preferences</p><h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Your profile</h1><p className="mt-1.5 max-w-xl text-sm leading-6 text-muted-foreground">Manage your identity, privacy and account security in one place.</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Joined {new Date(me.created_at).toLocaleDateString()} · @{me.username}
-            {me.verified && " · verified"}
-          </p>
+        <div className="flex items-end justify-between gap-3 px-1">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">01 · Account</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Your profile</h2>
+            <p className="mt-1 text-sm text-muted-foreground">How people see you on Gushu.</p>
           </div>
         </div>
 
-        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
+        <section className="group rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-7">
           <div className="flex flex-col items-center gap-5 sm:flex-row">
             <Avatar name={me.display_name ?? me.username} url={me.avatar_url} size={72} />
             <div className="flex flex-1 flex-col gap-2 sm:flex-row">
@@ -267,7 +289,7 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="space-y-5 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
+        <section className="space-y-5 rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:border-primary/25 sm:p-7">
           <div className="space-y-1.5">
             <Label className="text-xs uppercase tracking-widest text-muted-foreground">Username</Label>
             <Input value={me.username} disabled />
@@ -285,19 +307,12 @@ function SettingsPage() {
           </Button>
         </section>
 
-        <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+        <div className="flex items-end justify-between gap-3 px-1 pt-2"><div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">02 · Protection</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Security & Privacy</h2><p className="mt-1 text-sm text-muted-foreground">Control your visibility and keep your account secure.</p></div><div className="hidden size-11 place-items-center rounded-2xl bg-primary/10 text-primary sm:grid"><Lock className="size-5" /></div></div>
 
-        {/* Security & Privacy */}
-        <div>
-          <div className="flex items-center gap-2">
-            <Shield className="size-5 text-muted-foreground" />
-            <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Security & Privacy</h2>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">Control your visibility and app security.</p>
-        </div>
+        {/* Security & Privacy settings */}
 
         {/* Incognito Mode */}
-        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-border sm:p-6">
+        <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
@@ -319,7 +334,7 @@ function SettingsPage() {
         </section>
 
         {/* Panic Lock */}
-        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-border sm:p-6">
+        <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <Lock className="size-4 text-muted-foreground" />
@@ -359,7 +374,7 @@ function SettingsPage() {
         </section>
 
         {/* Hidden Chats shortcut */}
-        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-border sm:p-6">
+        <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <EyeOff className="size-4 text-muted-foreground" />
@@ -380,7 +395,7 @@ function SettingsPage() {
         </section>
 
         {/* Active Sessions */}
-        <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-border sm:p-6">
+        <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm shadow-black/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.04] sm:p-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid size-8 place-items-center rounded-full bg-muted">
               <MonitorCheck className="size-4 text-muted-foreground" />
