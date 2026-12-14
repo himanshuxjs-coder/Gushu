@@ -610,7 +610,7 @@ function SettingsPage() {
                           <span className={cn("size-2 shrink-0 rounded-full", device.online ? "bg-emerald-500" : "bg-red-500")} aria-label={device.online ? "Online now" : "Offline"} />
                           <span className="truncate">{session.browser} · {session.os}{session.current ? " · This device" : ""}</span>
                         </p>
-                        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">Last login: {new Date(session.lastSeen || session.loginDate).toLocaleString()}</p>
+                        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">Last login: {new Date(session.loginDate).toLocaleString()}</p>
                         <p className="truncate text-[10px] text-muted-foreground">IP: {session.ipAddress || "Not available"}</p>
                       </div>
                       <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", isExpanded && "rotate-180")} />
