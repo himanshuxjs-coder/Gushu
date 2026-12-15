@@ -196,6 +196,41 @@ export const MessageBubble = memo(function MessageBubble({
     [updateCachedMessage],
   );
 
+  // A single in-flight toggle per message prevents rapid clicks from queuing
+  // contradictory save/unsave requests while the server is still responding.
+  const savedTogglePendingRef = useRef(false);
+  const handleToggleSaved = useCallback(async () => {
+    if (savedTogglePendingRef.current) return;
+
+    const cachedMessages = queryClient.getQueryData(messageQueryKey) as any[] | undefined;
+    const currentMessage = Array.isArray(cachedMessages)
+      ? cachedMessages.find((message) => message.id === m.id)
+      : m;
+    const savedByMe = Boolean(currentMessage?.saved_by_me);
+    const savedByOther = Boolean(currentMessage?.is_saved && !savedByMe);
+    if (savedByOther) return;
+
+    savedTogglePendingRef.current = true;
+    const previousSaved = Boolean(currentMessage?.is_saved);
+    const previousSavedByMe = savedByMe;
+    const nextSavedByMe = !savedByMe;
+
+    // Update the shared React Query cache before awaiting the network.
+    setSavedState(nextSavedByMe, nextSavedByMe);
+    try {
+      if (nextSavedByMe) {
+        await save({ data: { messageId: m.id } });
+      } else {
+        await unsave({ data: { messageId: m.id } });
+      }
+    } catch (error: any) {
+      setSavedState(previousSaved, previousSavedByMe);
+      toast.error(error?.message ?? "Couldn't update saved message");
+    } finally {
+      savedTogglePendingRef.current = false;
+    }
+  }, [m, messageQueryKey, queryClient, save, setSavedState, unsave]);
+
   const [recentEmojis, setRecentEmojis] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_REACTIONS;
     const saved = localStorage.getItem("recent_emojis");
@@ -472,32 +507,7 @@ export const MessageBubble = memo(function MessageBubble({
                     // Don't trigger if it's already being handled by media click
                     if (m.media_path && e.target instanceof Element && e.target.closest('button, a')) return;
 
-                    if (m.is_saved) {
-                      if (m.saved_by_me) {
-                        const prev = m;
-                        setSavedState(false, false);
-                        try {
-                          await unsave({ data: { messageId: m.id } });
-                          toast.success("Message unsaved");
-                        } catch (err: any) {
-                          toast.error(err.message);
-                          setSavedState(prev.is_saved ?? false, prev.saved_by_me ?? false);
-                        }
-                      } else {
-                        toast.info("Saved by other user");
-                      }
-                    } else {
-                      const prev = m;
-                      setSavedState(true, true);
-                      try {
-                        await save({ data: { messageId: m.id } });
-                        onEdited();
-                        toast.success("Message saved");
-                      } catch (err: any) {
-                        toast.error(err.message);
-                        setSavedState(prev.is_saved ?? false, prev.saved_by_me ?? false);
-                      }
-                    }
+                    void handleToggleSaved();
                   }}
                   className={cn(
                     "relative inline-block max-w-full min-w-[2rem] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ring-1 transition-[transform,opacity,background-color,box-shadow,border-color] duration-150 ease-out select-text cursor-pointer active:scale-[0.98] hover:ring-primary/20",
@@ -714,18 +724,7 @@ export const MessageBubble = memo(function MessageBubble({
                   {m.is_saved ? (
                     m.saved_by_me ? (
                       <DropdownMenuItem
-                        onClick={async () => {
-                          const prev = m;
-                          setSavedState(false, false);
-                          try {
-                            await unsave({ data: { messageId: m.id } });
-                            onEdited();
-                            toast.success("Message unsaved");
-                          } catch (e: any) {
-                            toast.error(e.message);
-                            setSavedState(prev.is_saved ?? false, prev.saved_by_me ?? false);
-                          }
-                        }}
+                        onClick={handleToggleSaved}
                         className="gap-2 px-3 py-2.5"
                       >
                         <Box className="size-4 text-primary saved-cube-glow" />
@@ -739,18 +738,7 @@ export const MessageBubble = memo(function MessageBubble({
                     )
                   ) : (
                     <DropdownMenuItem
-                      onClick={async () => {
-                        const prev = m;
-                        setSavedState(true, true);
-                        try {
-                          await save({ data: { messageId: m.id } });
-                          onEdited();
-                          toast.success("Message saved");
-                        } catch (e: any) {
-                          toast.error(e.message);
-                          setSavedState(prev.is_saved ?? false, prev.saved_by_me ?? false);
-                        }
-                      }}
+                      onClick={handleToggleSaved}
                       className="gap-2 px-3 py-2.5"
                     >
                       <Box className="size-4 text-primary saved-cube-glow" />
@@ -832,18 +820,7 @@ export const MessageBubble = memo(function MessageBubble({
           {m.is_saved ? (
             m.saved_by_me ? (
               <ContextMenuItem
-                onClick={async () => {
-                          const prev = m;
-                          setSavedState(false, false);
-                          try {
-                            await unsave({ data: { messageId: m.id } });
-                            onEdited();
-                            toast.success("Message unsaved");
-                          } catch (e: any) {
-                            toast.error(e.message);
-                            setSavedState(prev.is_saved ?? false, prev.saved_by_me ?? false);
-                          }
-                        }}
+                onClick={handleToggleSaved}
                         className="gap-2 px-3 py-2.5"
                       >
                           <Box className="size-4 text-primary saved-cube-glow" />
@@ -857,18 +834,7 @@ export const MessageBubble = memo(function MessageBubble({
                     )
                   ) : (
                     <ContextMenuItem
-                      onClick={async () => {
-                        const prev = m;
-                        setSavedState(true, true);
-                        try {
-                          await save({ data: { messageId: m.id } });
-                          onEdited();
-                          toast.success("Message saved");
-                        } catch (e: any) {
-                          toast.error(e.message);
-                          setSavedState(prev.is_saved ?? false, prev.saved_by_me ?? false);
-                        }
-                      }}
+                      onClick={handleToggleSaved}
                       className="gap-2 px-3 py-2.5"
                     >
                         <Box className="size-4 text-primary saved-cube-glow" />
