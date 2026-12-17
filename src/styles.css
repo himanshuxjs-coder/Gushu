@@ -1,0 +1,1379 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Gushu design system — "Obsidian Monolith"
+ * Onyx surfaces, Instrument Serif display, subtle gold accent,
+ * brand violet→blue gradient (from logo) as secondary accent.
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-onyx-950: var(--onyx-950);
+  --color-onyx-900: var(--onyx-900);
+  --color-onyx-800: var(--onyx-800);
+  --color-gold-400: var(--gold-400);
+  --color-brand-violet: var(--brand-violet);
+  --color-brand-blue: var(--brand-blue);
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* Global Motion Tokens */
+  --ease-elastic: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 150ms var(--ease-smooth);
+  --transition-normal: 300ms var(--ease-smooth);
+  --transition-premium: 500ms var(--ease-elastic);
+}
+
+:root {
+  --radius: 0.875rem;
+  /* Light theme — Premium Dashboard */
+  --onyx-950: oklch(0.975 0.005 270);
+  --onyx-900: oklch(0.96 0.006 270);
+  --onyx-800: oklch(0.93 0.008 270);
+  --gold-400: oklch(0.75 0.14 85);
+  --brand-violet: oklch(0.58 0.2 295);
+  --brand-violet: oklch(0.58 0.2 295);
+  --brand-blue: oklch(0.6 0.18 245);
+  --background: oklch(1 0 0); /* Pure white background */
+  --foreground: oklch(0.2 0.015 270); /* Deep charcoal */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.015 270);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.015 270);
+  --primary: oklch(0.25 0.02 270); /* Sophisticated primary */
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.96 0.006 270);
+  --secondary-foreground: oklch(0.25 0.02 270);
+  --muted: oklch(0.97 0.005 270);
+  --muted-foreground: oklch(0.48 0.012 270);
+  --accent: oklch(0.96 0.01 295 / 15%); /* Extremely soft violet accent */
+  --accent-foreground: oklch(0.58 0.2 295);
+  --destructive: oklch(0.58 0.2 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.93 0.005 270); /* Subtle borders */
+  --input: oklch(0.93 0.005 270);
+  --ring: oklch(0.58 0.2 295);
+  --chart-1: oklch(0.58 0.2 295);
+  --chart-2: oklch(0.6 0.18 245);
+  --chart-3: oklch(0.75 0.14 85);
+  --chart-4: oklch(0.6 0.16 160);
+  --chart-5: oklch(0.68 0.16 30);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.2 0.015 270);
+  --sidebar-primary: oklch(0.58 0.2 295);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.96 0.006 270);
+  --sidebar-accent-foreground: oklch(0.25 0.02 270);
+  --sidebar-border: oklch(0.93 0.005 270);
+  --sidebar-ring: oklch(0.58 0.2 295);
+}
+
+.dark {
+  /* Dark theme — Obsidian Monolith */
+  --onyx-950: oklch(0.13 0.005 270);
+  --onyx-900: oklch(0.17 0.005 270);
+  --onyx-800: oklch(0.22 0.006 270);
+  --gold-400: oklch(0.82 0.17 85);
+  --brand-violet: oklch(0.7 0.23 295);
+  --brand-blue: oklch(0.72 0.2 245);
+  --background: oklch(0.13 0.005 270);
+  --foreground: oklch(0.92 0.005 270);
+  --card: oklch(0.17 0.005 270);
+  --card-foreground: oklch(0.92 0.005 270);
+  --popover: oklch(0.17 0.005 270);
+  --popover-foreground: oklch(0.92 0.005 270);
+  --primary: oklch(0.92 0.005 270);
+  --primary-foreground: oklch(0.13 0.005 270);
+  --secondary: oklch(0.22 0.006 270);
+  --secondary-foreground: oklch(0.92 0.005 270);
+  --muted: oklch(0.22 0.006 270);
+  --muted-foreground: oklch(0.62 0.01 270);
+  --accent: oklch(0.22 0.006 270);
+  --accent-foreground: oklch(0.92 0.005 270);
+  --destructive: oklch(0.62 0.22 25);
+  --destructive-foreground: oklch(0.985 0.002 270);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 10%);
+  --ring: oklch(0.7 0.23 295);
+  --chart-1: oklch(0.7 0.23 295);
+  --chart-2: oklch(0.72 0.2 245);
+  --chart-3: oklch(0.82 0.17 85);
+  --chart-4: oklch(0.65 0.18 160);
+  --chart-5: oklch(0.72 0.2 30);
+  --sidebar: oklch(0.155 0.005 270);
+  --sidebar-foreground: oklch(0.92 0.005 270);
+  --sidebar-primary: oklch(0.7 0.23 295);
+  --sidebar-primary-foreground: oklch(0.985 0.002 270);
+  --sidebar-accent: oklch(0.22 0.006 270);
+  --sidebar-accent-foreground: oklch(0.92 0.005 270);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.7 0.23 295);
+
+  /* Subtle dark mode noise */
+  --bg-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    min-height: 100vh;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body:not(.dark) {
+    background-image: none;
+  }
+
+  h1, h2, h3, .font-display { font-family: var(--font-display); }
+
+  /* Hide scrollbars but keep functionality */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none; /* IE and Edge */
+    scrollbar-width: none; /* Firefox */
+  }
+
+  .chat-wallpaper {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    scroll-behavior: auto;
+    scrollbar-gutter: stable;
+  }
+}
+
+/* Explicit wallpaper rules keep patterns visible in mobile overflow viewports. */
+.chat-wallpaper[data-wallpaper="grid"] {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-repeat: repeat;
+}
+
+.chat-wallpaper[data-wallpaper="dots"] {
+  background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-repeat: repeat;
+}
+
+.chat-wallpaper[data-wallpaper="waves"] {
+  background: linear-gradient(135deg, rgb(23 37 84 / 0.24), rgb(30 58 138 / 0.18), transparent 75%);
+  background-attachment: local;
+}
+
+.chat-wallpaper[data-wallpaper="aurora"] {
+  background: linear-gradient(135deg, rgb(6 78 59 / 0.24), rgb(19 78 74 / 0.18), transparent 75%);
+  background-attachment: local;
+}
+
+@media (max-width: 768px) {
+  .chat-wallpaper[data-wallpaper="waves"],
+  .chat-wallpaper[data-wallpaper="aurora"] {
+    background-attachment: scroll;
+    background-size: 180% 180%;
+  }
+}
+
+/* Keep older devices responsive while preserving the full visual treatment on capable hardware. */
+@media (prefers-reduced-motion: reduce), (update: slow) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* View Transitions Support */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.5s;
+  animation-timing-function: var(--ease-smooth);
+}
+
+::view-transition-old(root) {
+  animation: 0.5s var(--ease-smooth) both fade-out;
+}
+
+::view-transition-new(root) {
+  animation: 0.5s var(--ease-smooth) both fade-in;
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@utility brand-gradient {
+  background-image: linear-gradient(135deg, var(--brand-violet), var(--brand-blue));
+}
+@utility brand-gradient-text {
+  background-image: linear-gradient(135deg, var(--brand-violet), var(--brand-blue));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+@utility glass-surface {
+  background: color-mix(in srgb, var(--card), transparent 40%);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.05);
+  
+  .dark & {
+    background: color-mix(in srgb, var(--background), transparent 40%);
+    box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.3);
+  }
+}
+
+@utility premium-button {
+  position: relative;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--brand-violet), var(--brand-blue));
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    z-index: 0;
+  }
+  
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px -5px color-mix(in srgb, var(--brand-blue), transparent 60%);
+    border-color: color-mix(in srgb, var(--brand-blue), transparent 50%);
+    
+    &::before {
+      opacity: 0.1;
+    }
+    
+    svg, .flex {
+      color: white;
+      transform: scale(1.1);
+    }
+  }
+  
+  &:active {
+    transform: translateY(0);
+  }
+  
+  svg, .flex {
+    position: relative;
+    z-index: 1;
+    transition: all 0.2s ease;
+  }
+}
+
+@utility premium-toast {
+  background: color-mix(in srgb, var(--card), transparent 10%);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.2);
+  border-radius: 1rem;
+  padding: 1rem;
+  color: var(--foreground);
+  
+  &[data-type="success"] {
+    border-left: 3px solid var(--brand-violet);
+  }
+  
+  &[data-type="error"] {
+    border-left: 3px solid var(--destructive);
+  }
+  
+  .toast-title {
+    font-weight: 600;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    letter-spacing: -0.01em;
+  }
+  
+  .toast-description {
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+  }
+}
+
+@keyframes slide-in-right {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slide-out-right {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(100%); opacity: 0; }
+}
+
+@keyframes fade-in-up {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes scale-in {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes message-entry {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes saved-message-highlight {
+  0% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0), 0 0 0 rgba(59, 130, 246, 0); }
+  35% { box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2), 0 0 16px rgba(139, 92, 246, 0.3), 0 0 24px rgba(59, 130, 246, 0.12); }
+  100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0), 0 0 12px rgba(139, 92, 246, 0.28), 0 0 20px rgba(59, 130, 246, 0.12); }
+}
+
+@utility saved-message-highlight {
+  animation: saved-message-highlight 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes saved-message-aura {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.45); }
+  50% { box-shadow: inset 0 0 0 2px rgba(139, 92, 246, 0.9); }
+}
+
+@utility saved-message-aura {
+  animation: saved-message-aura 2.6s ease-in-out infinite;
+}
+
+@media (max-width: 768px) {
+  .saved-message-aura {
+    animation: none;
+  }
+}
+
+@keyframes saved-cube-enter {
+  from { opacity: 0; transform: scale(0.35) rotate(-18deg); }
+  65% { opacity: 1; transform: scale(1.18) rotate(6deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+@keyframes saved-cube-exit {
+  from { opacity: 1; transform: scale(1) rotate(0); }
+  to { opacity: 0; transform: scale(0.35) rotate(18deg); }
+}
+
+@utility saved-cube-enter {
+  animation: saved-cube-enter 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@utility saved-cube-exit {
+  animation: saved-cube-exit 420ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@utility saved-cube-glow {
+  color: #a78bfa;
+  filter: drop-shadow(0 0 3px rgba(167, 139, 250, 0.95)) drop-shadow(0 0 8px rgba(59, 130, 246, 0.65));
+}
+
+@utility animate-in-fade {
+  animation: fade-in-up 180ms var(--ease-smooth) both;
+}
+
+@utility animate-message-entry {
+  animation: message-entry 150ms cubic-bezier(0.2, 0, 0, 1) both;
+  will-change: transform, opacity;
+  transform-origin: center bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-message-entry {
+    animation: none !important;
+  }
+}
+
+@utility animate-in-scale {
+  animation: scale-in var(--transition-premium);
+}
+
+@utility stagger-1 { animation-delay: 50ms; }
+@utility stagger-2 { animation-delay: 100ms; }
+@utility stagger-3 { animation-delay: 150ms; }
+@utility stagger-4 { animation-delay: 200ms; }
+@utility stagger-5 { animation-delay: 250ms; }
+
+@utility bg-textured {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--bg-noise);
+    opacity: 0.03;
+    pointer-events: none;
+    z-index: 0;
+  }
+}
+
+@utility app-shell {
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--brand-violet), transparent 97%), transparent 42%),
+    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--brand-violet), transparent 89%), transparent 34rem),
+    radial-gradient(circle at 88% 100%, color-mix(in srgb, var(--brand-blue), transparent 92%), transparent 32rem),
+    var(--background);
+  background-attachment: fixed;
+}
+
+@utility app-sidebar-header {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--card), transparent 4%), transparent),
+    var(--background);
+  box-shadow: 0 18px 34px -30px color-mix(in srgb, var(--foreground), transparent 20%);
+}
+
+@utility app-sidebar {
+  background: color-mix(in srgb, var(--card), transparent 8%);
+  box-shadow: 12px 0 40px -28px color-mix(in srgb, var(--foreground), transparent 55%);
+  backdrop-filter: blur(18px);
+}
+
+@utility app-main-surface {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--brand-violet), transparent 97%), transparent 38%),
+    color-mix(in srgb, var(--background), transparent 4%);
+}
+
+@utility chat-header-shell {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--brand-violet), transparent 96%), transparent 42%),
+    color-mix(in srgb, var(--card), transparent 28%);
+  box-shadow: 0 16px 38px -30px color-mix(in srgb, var(--foreground), transparent 10%);
+}
+
+@utility composer-shell {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--brand-blue), transparent 94%), transparent 52%),
+    color-mix(in srgb, var(--card), transparent 18%);
+  box-shadow: 0 18px 42px -26px color-mix(in srgb, var(--foreground), transparent 8%);
+}
+
+@utility message-stream {
+  background-color: color-mix(in srgb, var(--background), transparent 3%);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--brand-violet), transparent 98%), transparent 22%);
+}
+
+@utility interactive-row {
+  transform: translateZ(0);
+  transition: transform var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
+  will-change: transform;
+
+  &:hover {
+    transform: translateX(3px);
+  }
+}
+
+@utility conversation-row {
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: linear-gradient(180deg, var(--brand-violet), var(--brand-blue));
+    opacity: 0;
+    transform: scaleY(0.35);
+    transform-origin: center;
+    transition: opacity var(--transition-fast), transform var(--transition-fast);
+  }
+}
+
+@utility conversation-row-active {
+  &::before {
+    opacity: 1;
+    transform: scaleY(0.72);
+  }
+}
+
+@utility section-reveal {
+  animation: fade-in-up 420ms var(--ease-smooth) both;
+}
+
+@utility tactile-control {
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(1px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* Gushu interaction polish: consistent focus, touch behavior, and restrained surfaces. */
+@layer base {
+  :where(button, a, [role="button"], input, textarea, select) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(button, a, [role="button"]):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--ring), transparent 18%);
+    outline-offset: 2px;
+  }
+
+  :where(input, textarea, select) {
+    accent-color: var(--ring);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--brand-violet), transparent 72%);
+    color: var(--foreground);
+  }
+}
+
+@media (hover: none) {
+  .interactive-row:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-sidebar,
+  .chat-header-shell,
+  .composer-shell {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+
+/* Mystery countdown — compact clockwork instrument, no remote assets or requests. */
+.mystery-countdown-placement {
+  flex: 0 0 auto;
+  padding: 0.7rem 0.75rem 0.85rem;
+  border-top: 1px solid color-mix(in srgb, var(--border), transparent 45%);
+  background: transparent;
+}
+.mystery-countdown {
+  --mc-ink: var(--foreground);
+  --mc-muted: var(--muted-foreground);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, #c6a66b, var(--border) 55%);
+  border-radius: 16px;
+  padding: 0.8rem 0.75rem 0.65rem;
+  color: var(--mc-ink);
+  background:
+    radial-gradient(ellipse at 50% -38%, color-mix(in srgb, #c6a66b, transparent 91%), transparent 66%),
+    color-mix(in srgb, var(--card), transparent 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground), transparent 96%);
+  isolation: isolate;
+}
+.mystery-countdown::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.2;
+  background-image: repeating-linear-gradient(0deg, transparent 0 5px, rgba(255,255,255,0.025) 6px);
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+}
+.mystery-countdown-toggle {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.mystery-countdown-orbit {
+  position: relative;
+  display: grid;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid rgba(210, 173, 104, 0.62);
+  border-radius: 50%;
+  box-shadow: 0 0 12px rgba(201, 157, 79, 0.1), inset 0 0 8px rgba(201, 157, 79, 0.1);
+}
+.mystery-countdown-orbit::before,
+.mystery-countdown-orbit::after {
+  content: "";
+  position: absolute;
+  border: 1px solid rgba(210, 173, 104, 0.3);
+  border-radius: 50%;
+}
+.mystery-countdown-orbit::before { inset: 4px -3px; transform: rotate(38deg); }
+.mystery-countdown-orbit::after { inset: -3px 4px; transform: rotate(38deg); }
+.mystery-countdown-orbit-core {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #e5c17d;
+  box-shadow: 0 0 8px rgba(229, 193, 125, 0.8);
+}
+.mystery-countdown-heading { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.mystery-countdown-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #bd9c61;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.19em;
+  font-weight: 650;
+}
+.mystery-countdown-title {
+  overflow: hidden;
+  color: var(--foreground);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mystery-countdown-chevron {
+  display: grid;
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 50%;
+  color: #b4ad9f;
+  font-size: 13px;
+  line-height: 1;
+  transition: color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+.mystery-countdown-toggle:hover .mystery-countdown-chevron {
+  color: #e5c17d;
+  border-color: rgba(229,193,125,0.4);
+}
+.mystery-countdown-clock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7px minmax(0, 1fr) 7px minmax(0, 1fr) 7px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px;
+  margin: 0.8rem 0 0.55rem;
+}
+.mystery-countdown-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0.38rem 0.1rem 0.3rem;
+  border: 1px solid rgba(255,255,255,0.075);
+  border-top-color: rgba(219, 185, 122, 0.22);
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.012));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.025);
+}
+.mystery-countdown-digit {
+  display: block;
+  color: var(--foreground);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: clamp(12px, 1.05vw, 16px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.065em;
+  text-shadow: 0 0 12px rgba(215, 174, 100, 0.12);
+}
+.mystery-countdown-unit {
+  color: var(--mc-muted);
+  font-size: 7px;
+  letter-spacing: 0.13em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.mystery-countdown-separator {
+  color: rgba(222, 188, 125, 0.7);
+  font-family: Georgia, serif;
+  font-size: 12px;
+  text-align: center;
+  transform: translateY(-3px);
+}
+.mystery-countdown-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 7px;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+.mystery-countdown-foot > span { display: flex; align-items: center; gap: 5px; }
+.mystery-countdown-live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c0a16a;
+  box-shadow: 0 0 7px rgba(192,161,106,0.6);
+  animation: mystery-countdown-pulse 2.4s ease-in-out infinite;
+}
+.mystery-countdown-details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  color: color-mix(in srgb, var(--foreground), #c6a66b 35%);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.mystery-countdown-details[hidden] { display: none; }
+.mystery-countdown-detail-rule { flex: 1; height: 1px; background: rgba(210,173,104,0.24); }
+@keyframes mystery-countdown-pulse {
+  0%, 100% { opacity: 0.65; box-shadow: 0 0 4px rgba(192,161,106,0.35); }
+  50% { opacity: 1; box-shadow: 0 0 8px rgba(192,161,106,0.8); }
+}
+@media (min-width: 768px) {
+  .mystery-countdown-placement { padding: 0.85rem 0.8rem 1rem; }
+  .mystery-countdown { padding: 0.9rem 0.8rem 0.7rem; border-radius: 16px; }
+  .mystery-countdown-clock { gap: 3px; margin-top: 0.85rem; }
+  .mystery-countdown-digit { font-size: 16px; }
+  .mystery-countdown-unit { font-size: 8px; }
+}
+@media (max-width: 360px) {
+  .mystery-countdown-placement { padding-inline: 0.5rem; }
+  .mystery-countdown { padding-inline: 0.5rem; }
+  .mystery-countdown-clock { gap: 1px; }
+  .mystery-countdown-digit { font-size: 11px; }
+  .mystery-countdown-unit { font-size: 6px; letter-spacing: 0.08em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mystery-countdown-live-dot { animation: none; }
+  .mystery-countdown-chevron { transition: none; }
+}
+
+
+/* Birthday countdown: tiny dimensional gifts and a day-specific love note. */
+.mystery-countdown-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.mystery-countdown-heading-row .mystery-countdown-heading {
+  flex: 1;
+  min-width: 0;
+}
+.birthday-gifts {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  height: 55px;
+  margin: 0.8rem 0 0.35rem;
+  perspective: 240px;
+}
+.birthday-gift {
+  --gift-color: #ff8eaa;
+  position: relative;
+  display: block;
+  width: 29px;
+  height: 30px;
+  flex: 0 0 29px;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 5px 3px color-mix(in srgb, var(--gift-color), transparent 76%));
+  animation: birthday-gift-float 3.8s ease-in-out infinite;
+}
+.birthday-gift-2 { width: 34px; height: 36px; flex-basis: 34px; animation-delay: -1.2s; }
+.birthday-gift-3 { animation-delay: -2.4s; }
+.birthday-gift-front {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 75%;
+  height: 75%;
+  border-radius: 3px 2px 2px 3px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--gift-color), white 30%), var(--gift-color) 55%, color-mix(in srgb, var(--gift-color), black 13%));
+  box-shadow: inset 2px 0 0 rgb(255 255 255 / 28%), inset 0 -2px 0 rgb(0 0 0 / 8%);
+}
+.birthday-gift-side {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 27%;
+  height: 75%;
+  background: color-mix(in srgb, var(--gift-color), black 22%);
+  clip-path: polygon(0 0, 100% 14%, 100% 100%, 0 100%);
+  border-radius: 0 2px 2px 0;
+}
+.birthday-gift-lid {
+  position: absolute;
+  z-index: 2;
+  left: -3px;
+  top: 5px;
+  width: 84%;
+  height: 20%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gift-color), white 38%), var(--gift-color));
+  box-shadow: 0 2px 3px rgb(0 0 0 / 12%);
+}
+.birthday-gift-ribbon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 43%;
+  width: 18%;
+  background: rgb(255 255 255 / 76%);
+  box-shadow: 0 0 3px rgb(255 255 255 / 28%);
+}
+.birthday-gift-lid::before,
+.birthday-gift-lid::after {
+  content: "";
+  position: absolute;
+  bottom: 55%;
+  width: 9px;
+  height: 7px;
+  border: 2px solid color-mix(in srgb, var(--gift-color), white 70%);
+  border-radius: 80% 80% 20% 80%;
+}
+.birthday-gift-lid::before { left: 29%; transform: rotate(28deg); }
+.birthday-gift-lid::after { left: 48%; transform: rotate(65deg) scaleX(-1); }
+.birthday-daily-message {
+  margin: 0.35rem 0 0;
+  padding: 0.65rem 0.25rem 0.1rem;
+  border-top: 1px solid color-mix(in srgb, var(--brand-violet), transparent 84%);
+  color: var(--foreground);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
+}
+@keyframes birthday-gift-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+@media (max-width: 360px) {
+  .birthday-gifts { gap: 13px; }
+  .birthday-daily-message { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .birthday-gift { animation: none; }
+}
+
+
+/* Premium birthday countdown refinement: jewel-like timer and keepsake gifts. */
+.mystery-countdown {
+  border: 1px solid color-mix(in srgb, #d9b977, var(--border) 38%);
+  border-radius: 19px;
+  padding: 0.85rem 0.8rem 0.75rem;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, #f0d49a, transparent 87%), transparent 58%),
+    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--brand-violet), transparent 94%), transparent 55%),
+    color-mix(in srgb, var(--card), transparent 2%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white, transparent 72%),
+    0 5px 18px -14px color-mix(in srgb, #b89451, transparent 25%);
+}
+.mystery-countdown::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid color-mix(in srgb, #d9b977, transparent 83%);
+  border-radius: 14px;
+  pointer-events: none;
+}
+.mystery-countdown-toggle {
+  position: relative;
+  z-index: 1;
+  gap: 0.7rem;
+}
+.mystery-countdown-orbit {
+  width: 29px;
+  height: 29px;
+  flex-basis: 29px;
+  border-color: color-mix(in srgb, #d9b977, transparent 20%);
+  background: radial-gradient(circle, color-mix(in srgb, #d9b977, transparent 88%), transparent 70%);
+  box-shadow: 0 0 14px color-mix(in srgb, #d9b977, transparent 78%), inset 0 0 9px color-mix(in srgb, #d9b977, transparent 80%);
+}
+.mystery-countdown-eyebrow {
+  font-size: 8px;
+  letter-spacing: 0.22em;
+}
+.mystery-countdown-title {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.mystery-countdown-clock {
+  position: relative;
+  z-index: 1;
+  gap: 3px;
+  margin: 0.9rem 0 0.45rem;
+}
+.mystery-countdown-cell {
+  position: relative;
+  overflow: hidden;
+  padding: 0.52rem 0.08rem 0.42rem;
+  border: 1px solid color-mix(in srgb, #d9b977, var(--border) 78%);
+  border-radius: 9px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, white, transparent 91%), transparent 48%),
+    color-mix(in srgb, var(--background), transparent 15%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white, transparent 78%),
+    0 3px 7px -7px color-mix(in srgb, var(--foreground), transparent 35%);
+}
+.mystery-countdown-digit {
+  font-size: clamp(13px, 1.1vw, 17px);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  text-shadow: 0 1px 0 color-mix(in srgb, white, transparent 82%);
+}
+.mystery-countdown-unit {
+  font-size: 7px;
+  letter-spacing: 0.16em;
+}
+.mystery-countdown-separator {
+  color: #c4a265;
+  font-size: 14px;
+  text-shadow: 0 0 8px color-mix(in srgb, #d9b977, transparent 55%);
+}
+.birthday-gifts {
+  position: relative;
+  z-index: 1;
+  align-items: flex-end;
+  gap: 22px;
+  height: 66px;
+  margin: 0.55rem 0 0.3rem;
+  padding-bottom: 3px;
+}
+.birthday-gifts::before {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 17%;
+  right: 17%;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, #c9a86d, transparent 78%), transparent 72%);
+  filter: blur(4px);
+}
+.birthday-gift {
+  width: 34px;
+  height: 37px;
+  flex-basis: 34px;
+  filter: drop-shadow(0 5px 3px color-mix(in srgb, var(--gift-color), transparent 65%));
+  animation: birthday-gift-float 3.6s ease-in-out infinite;
+}
+.birthday-gift-2 {
+  width: 40px;
+  height: 45px;
+  flex-basis: 40px;
+  animation-delay: -1.1s;
+}
+.birthday-gift-3 { animation-delay: -2.2s; }
+.birthday-gift-front {
+  border-radius: 4px 3px 3px 4px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, white, transparent 78%), transparent 23% 68%, color-mix(in srgb, black, transparent 91%)),
+    linear-gradient(145deg, color-mix(in srgb, var(--gift-color), white 38%), var(--gift-color) 57%, color-mix(in srgb, var(--gift-color), black 18%));
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 44%), inset 0 -3px 0 rgb(0 0 0 / 8%);
+}
+.birthday-gift-side {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gift-color), black 12%), color-mix(in srgb, var(--gift-color), black 34%));
+}
+.birthday-gift-lid {
+  left: -3px;
+  top: 5px;
+  width: 88%;
+  height: 19%;
+  border: 1px solid color-mix(in srgb, white, transparent 65%);
+  border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gift-color), white 48%), color-mix(in srgb, var(--gift-color), white 10%));
+  box-shadow: 0 2px 4px rgb(0 0 0 / 16%), inset 0 1px 0 rgb(255 255 255 / 60%);
+}
+.birthday-gift-ribbon {
+  background: linear-gradient(90deg, rgb(255 255 255 / 78%), rgb(255 255 255 / 42%));
+  box-shadow: 0 0 5px rgb(255 255 255 / 30%);
+}
+.birthday-gift-lid::before,
+.birthday-gift-lid::after {
+  width: 10px;
+  height: 8px;
+  border-width: 2px;
+  border-color: color-mix(in srgb, var(--gift-color), white 72%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+}
+.birthday-gift-2 .birthday-gift-lid::before,
+.birthday-gift-2 .birthday-gift-lid::after {
+  width: 12px;
+  height: 9px;
+}
+.birthday-daily-message {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.35rem;
+  padding: 0.7rem 0.35rem 0.15rem;
+  border-top-color: color-mix(in srgb, #d9b977, var(--border) 65%);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-shadow: 0 1px 0 color-mix(in srgb, white, transparent 90%);
+}
+.mystery-countdown-details {
+  position: relative;
+  z-index: 1;
+  border-top-color: color-mix(in srgb, #d9b977, var(--border) 72%);
+}
+@media (min-width: 768px) {
+  .mystery-countdown { padding: 0.95rem 0.85rem 0.8rem; }
+  .mystery-countdown-digit { font-size: 17px; }
+  .birthday-gifts { gap: 25px; height: 70px; }
+}
+@media (max-width: 360px) {
+  .birthday-gifts { gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .birthday-gift { animation: none; }
+}
+
+
+/* Borderless, modern countdown surface — keep the typography and gifts in focus. */
+.mystery-countdown {
+  border: 0 !important;
+  outline: 0;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, #f0d49a, transparent 91%), transparent 62%),
+    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--brand-violet), transparent 96%), transparent 58%);
+  box-shadow: none;
+}
+.mystery-countdown::after {
+  content: none !important;
+  display: none !important;
+}
+.mystery-countdown::before {
+  opacity: 0.12;
+}
+.mystery-countdown-cell {
+  border: 0;
+  border-radius: 10px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, white, transparent 93%), transparent 54%),
+    color-mix(in srgb, var(--muted), transparent 32%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white, transparent 82%),
+    0 4px 12px -10px color-mix(in srgb, var(--foreground), transparent 48%);
+}
+.birthday-daily-message {
+  border-top: 0;
+  padding-top: 0.25rem;
+}
+
+
+/* Final countdown polish: one refined gradient outline, glassy depth, and crisp timer tiles. */
+.mystery-countdown {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent !important;
+  border-radius: 18px;
+  background:
+    linear-gradient(color-mix(in srgb, var(--card), transparent 3%), color-mix(in srgb, var(--card), transparent 3%)) padding-box,
+    linear-gradient(125deg,
+      color-mix(in srgb, #d8b66f, transparent 8%),
+      color-mix(in srgb, #a78bfa, transparent 22%) 48%,
+      color-mix(in srgb, #67d8f2, transparent 18%)) border-box;
+  box-shadow:
+    0 10px 30px -24px color-mix(in srgb, var(--brand-violet), transparent 20%),
+    inset 0 1px 0 color-mix(in srgb, white, transparent 82%);
+  transition: box-shadow 240ms ease, transform 240ms ease;
+}
+.mystery-countdown:hover {
+  box-shadow:
+    0 12px 32px -22px color-mix(in srgb, var(--brand-violet), transparent 5%),
+    inset 0 1px 0 color-mix(in srgb, white, transparent 78%);
+}
+.mystery-countdown::after {
+  content: none !important;
+  display: none !important;
+}
+.mystery-countdown-toggle {
+  border-radius: 12px;
+  transition: background 180ms ease, transform 180ms ease;
+}
+.mystery-countdown-toggle:hover {
+  background: color-mix(in srgb, var(--brand-violet), transparent 94%);
+}
+.mystery-countdown-orbit {
+  border: 1px solid color-mix(in srgb, #bda0ff, transparent 28%);
+  background: linear-gradient(145deg,
+    color-mix(in srgb, #bda0ff, transparent 83%),
+    color-mix(in srgb, #75d9f4, transparent 90%));
+  box-shadow: 0 0 16px color-mix(in srgb, #a78bfa, transparent 83%);
+}
+.mystery-countdown-eyebrow {
+  color: color-mix(in srgb, var(--muted-foreground), #a78bfa 28%);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+}
+.mystery-countdown-title {
+  letter-spacing: -0.025em;
+  font-weight: 650;
+}
+.mystery-countdown-clock {
+  gap: 5px;
+  margin-top: 0.85rem;
+}
+.mystery-countdown-cell {
+  border: 1px solid color-mix(in srgb, var(--border), #a78bfa 20%);
+  border-radius: 11px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, white, transparent 91%), transparent 58%),
+    color-mix(in srgb, var(--muted), transparent 20%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white, transparent 75%),
+    0 5px 14px -12px color-mix(in srgb, var(--foreground), transparent 35%);
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+.mystery-countdown-cell:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, #a78bfa, var(--border) 42%);
+}
+.mystery-countdown-digit {
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+.mystery-countdown-separator {
+  color: color-mix(in srgb, #bda0ff, #d9b977 35%);
+}
+.birthday-daily-message {
+  opacity: 0.92;
+  line-height: 1.6;
+}
+.mystery-countdown-details {
+  border-top-color: color-mix(in srgb, var(--border), #a78bfa 24%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mystery-countdown,
+  .mystery-countdown-cell,
+  .mystery-countdown-toggle {
+    transition: none;
+  }
+  .mystery-countdown-cell:hover {
+    transform: none;
+  }
+}
+
+/* Responsive interaction feedback: visible, quick and inexpensive to render. */
+@layer base {
+  :where(button, [role="button"], a, input[type="button"], input[type="submit"]) {
+    transition:
+      scale 110ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease,
+      color 140ms ease;
+  }
+
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):active {
+    scale: 0.96;
+  }
+
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):disabled,
+  :where(button, [role="button"], input[type="button"], input[type="submit"])[aria-disabled="true"] {
+    scale: 1;
+  }
+
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):focus-visible {
+    outline-offset: 3px;
+  }
+}
+
+/* Avoid permanent compositor promotion on every list row. */
+.interactive-row {
+  will-change: auto;
+  transform: none;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):not(:disabled):hover {
+    scale: 1.015;
+  }
+}
+
+/* Fixed backgrounds can hitch while scrolling on mobile GPUs. */
+.app-shell {
+  background-attachment: scroll;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"], a, input[type="button"], input[type="submit"]) {
+    transition: none !important;
+  }
+
+  :where(button, [role="button"], input[type="button"], input[type="submit"]):active {
+    scale: 1;
+  }
+}
+
+/* Press feedback for every navigation row and result card, not just buttons. */
+@layer base {
+  a:active,
+  [role="button"]:active,
+  [role="option"]:active,
+  [role="menuitem"]:active,
+  .interactive-row:active,
+  .conversation-row:active {
+    scale: 0.985;
+    background-color: color-mix(in srgb, var(--muted), transparent 18%);
+    transition-duration: 80ms;
+  }
+
+  a,
+  [role="button"],
+  [role="option"],
+  [role="menuitem"],
+  .interactive-row,
+  .conversation-row {
+    transform-origin: center;
+    transition:
+      scale 120ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a:active,
+  [role="button"]:active,
+  [role="option"]:active,
+  [role="menuitem"]:active,
+  .interactive-row:active,
+  .conversation-row:active {
+    scale: 1;
+  }
+}
+
+
+/* Message text: prefer whole-word wrapping; only split an unbroken token when necessary.
+   Keep message bubbles non-selectable so long-press opens the in-app actions.
+   Inputs and textareas are deliberately not included and remain natively selectable. */
+.app-main-surface [data-msg-id] .relative.inline-block.rounded-2xl {
+  overflow-wrap: break-word;
+  word-break: normal;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.app-main-surface [data-msg-id] [data-message-text],
+.app-main-surface [data-msg-id] [data-message-text] * {
+  overflow-wrap: break-word;
+  word-break: normal;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none;
+}
+
+
+/* Chat bubbles: preserve natural width for short messages and wrap at word
+   boundaries. Only break a token when a single unbroken token exceeds the bubble. */
+.app-main-surface [data-msg-id] .relative.inline-block.rounded-2xl,
+.app-main-surface [data-msg-id] [data-message-text],
+.app-main-surface [data-msg-id] [data-message-text] * {
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+}
